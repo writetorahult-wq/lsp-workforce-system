@@ -3,11 +3,13 @@ import { useAuth } from "../contexts/AuthContext";
 import { usePTO } from "../contexts/PTOContext";
 import { useNotifications } from "../contexts/NotificationContext";
 import { CheckCircle, XCircle, Bell, Calendar, AlertCircle, Send } from "lucide-react";
+import { useEmployees } from "../contexts/EmployeeContext";
 
 export function InteractionTestPage() {
   const { user } = useAuth();
   const { ptoRequests, addPTORequest, approvePTORequest, rejectPTORequest } = usePTO();
-  const { notifications, addNotification, unreadCount } = useNotifications();
+  const { notifications, addNotification, unreadCount, getNotificationsForUser } = useNotifications();
+  const { employees } = useEmployees();
   const [testResults, setTestResults] = useState<string[]>([]);
 
   const addResult = (message: string, success: boolean) => {
@@ -17,10 +19,14 @@ export function InteractionTestPage() {
   const testPTOSubmission = () => {
     try {
       // Simulate employee submitting PTO
+      const targetEmp = employees.find(e => e.email === user?.email) || employees[0];
+      const employeeId = targetEmp ? targetEmp.id : (user?.id || 0);
+      const employeeName = targetEmp ? targetEmp.name : (user?.name || "Employee");
+
       addPTORequest({
-        employeeId: 1,
-        employeeName: "Test Employee",
-        employeeDepartment: "Maintenance",
+        employeeId,
+        employeeName,
+        employeeDepartment: targetEmp?.department || user?.department || "Operations",
         startDate: "2026-06-01",
         endDate: "2026-06-03",
         days: 3,
@@ -32,9 +38,9 @@ export function InteractionTestPage() {
       addNotification({
         type: "pto_request",
         title: "New PTO Request",
-        message: "Test Employee has requested 3 day(s) of vacation",
-        employeeName: "Test Employee",
-        employeeDepartment: "Maintenance",
+        message: `${employeeName} has requested 3 day(s) of vacation`,
+        employeeName: employeeName,
+        employeeDepartment: targetEmp?.department || user?.department || "Operations",
         actionUrl: "/pto",
         targetRoles: ["team_leader", "hr_admin"], // Only managers see this
       });
@@ -104,8 +110,8 @@ export function InteractionTestPage() {
         type: "pto_request",
         title: "Test Popup Notification",
         message: "This should appear as a popup on the right side of the screen for everyone",
-        employeeName: "Test User",
-        employeeDepartment: "Test Department",
+        employeeName: user?.name || "System",
+        employeeDepartment: user?.department || "General",
         actionUrl: "/pto",
       });
       addResult("Popup notification created - Check top right corner (visible to all)", true);
@@ -131,13 +137,14 @@ export function InteractionTestPage() {
 
       // Notification 2 - Only for Employee ID 1
       setTimeout(() => {
+        const targetEmp = employees[0];
         addNotification({
           type: "success",
           title: "Approval Notification (Employee Only)",
-          message: "Your PTO was approved - Only Employee ID 1 sees this",
-          employeeName: "Manager",
+          message: `Your PTO was approved - Only Employee ID ${targetEmp?.id} sees this`,
+          employeeName: user?.name || "Manager",
           actionUrl: "/pto",
-          targetEmployeeId: 1,
+          targetEmployeeId: targetEmp ? targetEmp.id : 0,
         });
       }, 2000);
 
@@ -159,21 +166,17 @@ export function InteractionTestPage() {
 
   const testSchedulePublish = () => {
     try {
-      // Simulate publishing a schedule - send to 3 mock employees
-      const mockEmployees = [
-        { id: 1, name: "John Doe", dept: "Maintenance" },
-        { id: 2, name: "Jane Smith", dept: "Vision" },
-        { id: 3, name: "Bob Johnson", dept: "R&D" }
-      ];
+      // Publish a schedule notification to up to 3 real employees
+      const recipients = employees.slice(0, 3);
 
-      mockEmployees.forEach((emp, index) => {
+      recipients.forEach((emp, index) => {
         setTimeout(() => {
           addNotification({
             type: "info",
             title: "📅 New Schedule Published",
             message: `Your schedule has been published by ${user?.name}. You have: 5 day shifts, 2 night shifts, 1 day off`,
-            employeeName: user?.name,
-            employeeDepartment: emp.dept,
+            employeeName: emp.name,
+            employeeDepartment: emp.department,
             actionUrl: "/my-schedule",
             targetEmployeeId: emp.id,
           });

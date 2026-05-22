@@ -111,6 +111,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             name: nameFromEmail,
             role: "employee",
             department: defaultDepartment("employee" as UserRole),
+            // Start new employees with default PTO/sick balances (adjust as needed)
+            pto_balance: 0,
+            sick_leave_balance: 0,
           } as any;
 
           const { data: created, error: createErr } = await supabase

@@ -1,6 +1,8 @@
-import { useState } from "react";
-import { Clock, Play, Square, CheckCircle, AlertCircle, Edit2, Save, Send, FileSpreadsheet } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Clock, Play, Square, CheckCircle, AlertCircle, Edit2, Save, Send, FileSpreadsheet, Wifi, WifiOff } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { useTimesheets } from "../contexts/TimesheetContext";
+import { useCompanyNetwork } from "../hooks/useCompanyNetwork";
 
 export function TimesheetManagement() {
   const { user } = useAuth();
@@ -8,16 +10,12 @@ export function TimesheetManagement() {
   const [isEditing, setIsEditing] = useState(false);
   const [editableHours, setEditableHours] = useState<{ [key: string]: number }>({});
   const [showExportModal, setShowExportModal] = useState(false);
+  const [currentWeek, setCurrentWeek] = useState<any[]>([]);
+  const [isClockingInOut, setIsClockingInOut] = useState(false);
+  const [clockInOutMessage, setClockInOutMessage] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null);
 
-  const [currentWeek, setCurrentWeek] = useState([
-    { day: "Monday", date: "May 5", hours: 8, status: "approved" },
-    { day: "Tuesday", date: "May 6", hours: 8.5, status: "approved" },
-    { day: "Wednesday", date: "May 7", hours: 8, status: "approved" },
-    { day: "Thursday", date: "May 8", hours: 7.5, status: "approved" },
-    { day: "Friday", date: "May 9", hours: 6.5, status: "pending" },
-    { day: "Saturday", date: "May 10", hours: 0, status: "not_worked" },
-    { day: "Sunday", date: "May 11", hours: 0, status: "not_worked" },
-  ]);
+  // Network connectivity check
+  const { isOnCompanyNetwork, networkInfo, isChecking: networkChecking, ipAddress, ssid } = useCompanyNetwork();
 
   const handleEditHours = (date: string, newHours: number) => {
     setEditableHours({ ...editableHours, [date]: newHours });
@@ -43,6 +41,41 @@ export function TimesheetManagement() {
   const approvedTimesheets = currentWeek.filter(day => day.status === "approved");
   const hasApprovedTimesheets = approvedTimesheets.length > 0;
 
+  const handleClockInOut = async () => {
+    if (!user || !isOnCompanyNetwork) {
+      setClockInOutMessage({
+        text: `Cannot clock ${isClockedIn ? 'out' : 'in'}: ${!isOnCompanyNetwork ? 'Not connected to company network (People-ESS)' : 'User not authenticated'}`,
+        type: 'error'
+      });
+      setTimeout(() => setClockInOutMessage(null), 4000);
+      return;
+    }
+
+    setIsClockingInOut(true);
+    try {
+      if (isClockedIn) {
+        await clockOut(user.id);
+        setClockInOutMessage({ text: '✓ Successfully clocked out', type: 'success' });
+        setIsClockedIn(false);
+      } else {
+        await clockIn(user.id);
+        setClockInOutMessage({ text: '✓ Successfully clocked in', type: 'success' });
+        setIsClockedIn(true);
+      }
+      // Auto-dismiss success message
+      setTimeout(() => setClockInOutMessage(null), 3000);
+    } catch (error) {
+      console.error('Clock in/out error:', error);
+      setClockInOutMessage({
+        text: `Error: Failed to clock ${isClockedIn ? 'out' : 'in'}. Please try again.`,
+        type: 'error'
+      });
+      setTimeout(() => setClockInOutMessage(null), 4000);
+    } finally {
+      setIsClockingInOut(false);
+    }
+  };
+
   const handleExportToHR = () => {
     // In real app, this would send data to backend/HR system
     setShowExportModal(true);
@@ -56,32 +89,30 @@ export function TimesheetManagement() {
     target: 40,
   };
 
-  const recentEntries = [
-    {
-      date: "May 9, 2026",
-      clockIn: "8:00 AM",
-      clockOut: "2:30 PM",
-      break: "30 min",
-      total: "6.5 hrs",
-      status: "pending",
-    },
-    {
-      date: "May 8, 2026",
-      clockIn: "8:00 AM",
-      clockOut: "4:00 PM",
-      break: "30 min",
-      total: "7.5 hrs",
-      status: "approved",
-    },
-    {
-      date: "May 7, 2026",
-      clockIn: "8:00 AM",
-      clockOut: "5:00 PM",
-      break: "60 min",
-      total: "8.0 hrs",
-      status: "approved",
-    },
-  ];
+  const { timesheets, clockIn, clockOut, getOpenEntry, fetchTimesheets } = useTimesheets();
+  const [recentEntries, setRecentEntries] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    // Refresh timesheets for current user
+    void fetchTimesheets(user.id);
+  }, [user, fetchTimesheets]);
+
+  useEffect(() => {
+    if (!user) return;
+    const userEntries = timesheets.filter(t => t.employeeId === user.id).slice(0, 10);
+    setRecentEntries(userEntries.map(e => ({
+      date: e.clockIn ? new Date(e.clockIn).toLocaleDateString() : "-",
+      clockIn: e.clockIn ? new Date(e.clockIn).toLocaleTimeString() : "-",
+      clockOut: e.clockOut ? new Date(e.clockOut).toLocaleTimeString() : "-",
+      break: "-",
+      total: e.durationMinutes ? `${(e.durationMinutes/60).toFixed(2)} hrs` : (e.clockOut ? "0.00 hrs" : "-"),
+      status: e.clockOut ? "approved" : "pending",
+    })));
+
+    const open = user ? getOpenEntry(user.id) : undefined;
+    setIsClockedIn(!!open);
+  }, [timesheets, user, getOpenEntry]);
 
   return (
     <div className="space-y-6">
@@ -143,15 +174,62 @@ export function TimesheetManagement() {
         )}
       </div>
 
-      {/* Edit Mode Banner */}
-      {isEditing && (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+      {/* Network Status Banner */}
+      <div className={`rounded-xl p-4 flex items-start gap-3 ${
+        isOnCompanyNetwork 
+          ? 'bg-green-50 border border-green-200' 
+          : 'bg-red-50 border border-red-200'
+      }`}>
+        {isOnCompanyNetwork ? (
+          <>
+            <Wifi className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <h3 className="font-semibold text-green-900">Connected to Company Network</h3>
+              <p className="text-sm text-green-700 mt-0.5">{networkInfo}</p>
+              {ipAddress && <p className="text-xs text-green-600 mt-1">IP Address: {ipAddress}</p>}
+            </div>
+          </>
+        ) : (
+          <>
+            <WifiOff className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <h3 className="font-semibold text-red-900">Not Connected to Company Network</h3>
+              <p className="text-sm text-red-700 mt-0.5">
+                {networkChecking ? 'Checking network...' : networkInfo}
+              </p>
+              <p className="text-xs text-red-600 mt-1">⚠ Clock in/out is disabled until you connect to People-ESS network (192.168.206.x)</p>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Clock In/Out Message */}
+      {clockInOutMessage && (
+        <div className={`rounded-xl p-4 flex items-start gap-3 ${
+          clockInOutMessage.type === 'success'
+            ? 'bg-green-50 border border-green-200'
+            : clockInOutMessage.type === 'info'
+            ? 'bg-blue-50 border border-blue-200'
+            : 'bg-red-50 border border-red-200'
+        }`}>
+          {clockInOutMessage.type === 'success' && (
+            <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+          )}
+          {clockInOutMessage.type === 'error' && (
+            <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+          )}
+          {clockInOutMessage.type === 'info' && (
+            <Clock className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+          )}
           <div>
-            <h3 className="font-semibold text-yellow-900 mb-1">Editing Mode Active</h3>
-            <p className="text-sm text-yellow-700">
-              You can now modify your hours. Click on any hours field to edit. Changes will be sent to your team leader for approval.
-              Approved hours cannot be edited.
+            <p className={`text-sm font-semibold ${
+              clockInOutMessage.type === 'success'
+                ? 'text-green-900'
+                : clockInOutMessage.type === 'info'
+                ? 'text-blue-900'
+                : 'text-red-900'
+            }`}>
+              {clockInOutMessage.text}
             </p>
           </div>
         </div>
@@ -163,21 +241,32 @@ export function TimesheetManagement() {
           <div>
             <h2 className="text-2xl font-bold mb-2">Current Status</h2>
             <p className="text-blue-100">
-              {isClockedIn ? "You are currently clocked in" : "You are currently clocked out"}
+              {isClockedIn ? "✓ You are currently clocked in" : "✗ You are currently clocked out"}
             </p>
             {isClockedIn && (
               <p className="text-blue-100 mt-2">Time elapsed: 3h 24m</p>
             )}
           </div>
           <button
-            onClick={() => setIsClockedIn(!isClockedIn)}
+            onClick={handleClockInOut}
+            disabled={!isOnCompanyNetwork || isClockingInOut || networkChecking}
             className={`flex items-center gap-3 px-8 py-4 rounded-xl font-semibold transition-all shadow-lg ${
               isClockedIn
-                ? "bg-red-500 hover:bg-red-600"
-                : "bg-white text-blue-600 hover:bg-blue-50"
+                ? isOnCompanyNetwork 
+                  ? "bg-red-500 hover:bg-red-600 active:bg-red-700"
+                  : "bg-gray-400 cursor-not-allowed opacity-60"
+                : isOnCompanyNetwork
+                ? "bg-white text-blue-600 hover:bg-blue-50 active:bg-blue-100"
+                : "bg-gray-400 cursor-not-allowed opacity-60"
             }`}
+            title={!isOnCompanyNetwork ? "Connect to People-ESS network to clock in/out" : ""}
           >
-            {isClockedIn ? (
+            {isClockingInOut ? (
+              <>
+                <Clock className="w-6 h-6 animate-spin" />
+                {isClockedIn ? "Clocking Out..." : "Clocking In..."}
+              </>
+            ) : isClockedIn ? (
               <>
                 <Square className="w-6 h-6" />
                 Clock Out
@@ -191,6 +280,20 @@ export function TimesheetManagement() {
           </button>
         </div>
       </div>
+
+      {/* Edit Mode Banner */}
+      {isEditing && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <h3 className="font-semibold text-yellow-900 mb-1">Editing Mode Active</h3>
+            <p className="text-sm text-yellow-700">
+              You can now modify your hours. Click on any hours field to edit. Changes will be sent to your team leader for approval.
+              Approved hours cannot be edited.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Week Summary */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">

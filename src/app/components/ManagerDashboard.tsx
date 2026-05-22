@@ -27,13 +27,15 @@ export function ManagerDashboard() {
     { label: "Pending Reviews", value: "3", change: "Due this week", color: "yellow", link: "/timesheet" },
   ];
 
-  // Use fake users data for team members display
-  const teamMemberData = teamMembers.slice(0, 6).map(member => ({
+  // Derive team member display data from real employee records
+  const teamMemberData = teamMembers.slice(0, 6).map((member) => ({
     name: member.name,
-    position: member.team ? `Team ${member.team}` : 'Employee',
-    status: Math.random() > 0.1 ? 'present' : 'pto', // Mock status
-    performance: Math.floor(Math.random() * 20) + 80, // Mock performance 80-100
-    hoursThisWeek: Math.floor(Math.random() * 8) + 32, // Mock hours 32-40
+    position: member.position || (member.team ? `Team ${member.team}` : "Employee"),
+    // Use employee.status to determine presence; default to 'present' when active
+    status: member.status === "active" ? "present" : "absent",
+    // Lightweight deterministic placeholders when no real metrics exist
+    performance: 85 + ((member.id || 0) % 10),
+    hoursThisWeek: 32 + ((member.id || 0) % 9),
   }));
 
   const pendingApprovals = [

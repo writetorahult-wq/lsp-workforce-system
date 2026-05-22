@@ -34,103 +34,7 @@ interface EmployeeContextType {
 
 const EmployeeContext = createContext<EmployeeContextType | undefined>(undefined);
 
-const initialEmployees: Employee[] = [
-  {
-    id: 1,
-    name: "Dong Jin",
-    email: "dj.ji@lsp.llc",
-    role: "hr_admin",
-    department: "Executive",
-    position: "CEO / HR Admin",
-    phoneNumber: "+1 (312) 555-0101",
-    hireDate: "2020-01-15",
-    status: "active",
-    ptoBalance: 20,
-    sickLeaveBalance: 10,
-    address: "123 Executive Dr, Chicago, IL 60601",
-    emergencyContact: {
-      name: "Emergency Contact",
-      phone: "+1 (312) 555-0199",
-      relationship: "Spouse",
-    },
-  },
-  {
-    id: 2,
-    name: "Daniel Kwon",
-    email: "daniel.kwon@lsp.llc",
-    role: "team_leader",
-    department: "Manufacturing",
-    position: "Team Leader",
-    phoneNumber: "+1 (312) 555-0102",
-    hireDate: "2021-03-20",
-    status: "active",
-    ptoBalance: 15,
-    sickLeaveBalance: 8,
-    address: "456 Manufacturing Ave, Chicago, IL 60602",
-    emergencyContact: {
-      name: "Emergency Contact",
-      phone: "+1 (312) 555-0298",
-      relationship: "Parent",
-    },
-  },
-  {
-    id: 3,
-    name: "Rahul",
-    email: "writetorahult@gmail.com",
-    role: "employee",
-    department: "Maintenance",
-    position: "Maintenance Technician",
-    phoneNumber: "+1 (312) 555-0103",
-    hireDate: "2022-06-10",
-    status: "active",
-    ptoBalance: 12,
-    sickLeaveBalance: 6,
-    address: "789 Maintenance Rd, Chicago, IL 60603",
-    emergencyContact: {
-      name: "Emergency Contact",
-      phone: "+1 (312) 555-0397",
-      relationship: "Sibling",
-    },
-  },
-  {
-    id: 4,
-    name: "Rahul 1",
-    email: "rahul1@lsp.llc",
-    role: "employee",
-    department: "Vision",
-    position: "Vision Specialist",
-    phoneNumber: "+1 (312) 555-0104",
-    hireDate: "2022-08-15",
-    status: "active",
-    ptoBalance: 10,
-    sickLeaveBalance: 5,
-    address: "321 Vision Blvd, Chicago, IL 60604",
-    emergencyContact: {
-      name: "Emergency Contact",
-      phone: "+1 (312) 555-0496",
-      relationship: "Parent",
-    },
-  },
-  {
-    id: 5,
-    name: "Rahul2",
-    email: "rahul2@lsp.llc",
-    role: "employee",
-    department: "R&D",
-    position: "R&D Engineer",
-    phoneNumber: "+1 (312) 555-0105",
-    hireDate: "2023-01-10",
-    status: "active",
-    ptoBalance: 15,
-    sickLeaveBalance: 7,
-    address: "654 Research Pkwy, Chicago, IL 60605",
-    emergencyContact: {
-      name: "Emergency Contact",
-      phone: "+1 (312) 555-0595",
-      relationship: "Spouse",
-    },
-  },
-];
+const initialEmployees: Employee[] = [];
 
 const normalizeEmployee = (row: any): Employee => {
   let emergencyContact = undefined;
@@ -185,6 +89,33 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
     };
 
     fetchEmployees();
+
+    // Subscribe to realtime changes on the employees table and refetch on any change.
+    // This ensures newly created employees (from Auth flow or other clients) appear in the UI.
+    const channel = supabase
+      .channel("public:employees")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "employees" },
+        async (payload) => {
+          try {
+            // Refetch the employees list whenever a change occurs.
+            await fetchEmployees();
+          } catch (err) {
+            console.warn("[Supabase] Error refetching employees on realtime event:", err);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      // Cleanup realtime subscription
+      try {
+        void supabase.removeChannel(channel);
+      } catch (err) {
+        // ignore
+      }
+    };
   }, []);
 
   const addEmployee = useCallback(async (employee: Omit<Employee, "id">) => {

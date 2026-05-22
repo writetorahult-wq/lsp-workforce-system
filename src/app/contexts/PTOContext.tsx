@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, ReactNode, useCallback, useEffect } from "react";
+import { supabase } from "../../lib/supabase";
 
 export interface PTORequest {
   id: number;
@@ -31,97 +32,178 @@ interface PTOContextType {
 const PTOContext = createContext<PTOContextType | undefined>(undefined);
 
 export function PTOProvider({ children }: { children: ReactNode }) {
-  const defaultRequests: PTORequest[] = [
-  {
-    id: 1,
-    employeeId: 3,
-    employeeName: "Rahul",
-    employeeDepartment: "Maintenance",
-    startDate: "2026-05-20",
-    endDate: "2026-05-22",
-    days: 3,
-    type: "Vacation",
-    status: "approved",
-    submittedDate: "2026-05-01",
-    reason: "Family vacation",
-    approvedBy: "Dong Jin",
-    approvedDate: "2026-05-02"
-  },
-  {
-    id: 2,
-    employeeId: 4,
-    employeeName: "Rahul 1",
-    employeeDepartment: "Vision",
-    startDate: "2026-06-10",
-    endDate: "2026-06-10",
-    days: 1,
-    type: "Personal",
-    status: "pending",
-    submittedDate: "2026-05-08",
-    reason: "Personal appointment"
-  },
-  {
-    id: 3,
-    employeeId: 5,
-    employeeName: "Rahul2",
-    employeeDepartment: "R&D",
-    startDate: "2026-05-25",
-    endDate: "2026-05-26",
-    days: 2,
-    type: "Sick Leave",
-    status: "pending",
-    submittedDate: "2026-05-10",
-    reason: "Medical appointment"
-  },
-];
+  const [ptoRequests, setPTORequests] = useState<PTORequest[]>([]);
 
-const [ptoRequests, setPTORequests] = useState<PTORequest[]>(() => {
-  const saved = localStorage.getItem("ptoRequests");
-  return saved ? JSON.parse(saved) : defaultRequests;
-});
+  // Load PTO requests from Supabase
+  useEffect(() => {
+    let isMounted = true;
 
-useEffect(() => {
-  localStorage.setItem("ptoRequests", JSON.stringify(ptoRequests));
-}, [ptoRequests]);
-  const addPTORequest = useCallback((request: Omit<PTORequest, "id" | "submittedDate" | "status">) => {
-    const newRequest: PTORequest = {
-      ...request,
-      id: Date.now(), // Use timestamp for unique ID
-      submittedDate: new Date().toISOString().split('T')[0],
-      status: "pending",
+    const fetchRequests = async () => {
+      const { data, error } = await supabase
+        .from("pto_requests")
+        .select("id, employee_id, employee_name, employee_department, start_date, end_date, days, type, status, submitted_date, reason, approved_by, approved_date, rejection_reason");
+
+      if (error) {
+        console.warn("[Supabase] Could not fetch PTO requests:", error.message);
+        return;
+      }
+
+      if (isMounted && data) {
+        const normalized = data.map((r: any) => ({
+          id: r.id,
+          employeeId: r.employee_id,
+          employeeName: r.employee_name,
+          employeeDepartment: r.employee_department,
+          startDate: r.start_date,
+          endDate: r.end_date,
+          days: r.days,
+          type: r.type,
+          status: r.status,
+          submittedDate: r.submitted_date,
+          reason: r.reason,
+          approvedBy: r.approved_by ?? undefined,
+          approvedDate: r.approved_date ?? undefined,
+          rejectionReason: r.rejection_reason ?? undefined,
+        } as PTORequest));
+        setPTORequests(normalized);
+      }
     };
-    setPTORequests(prev => [...prev, newRequest]);
+
+    fetchRequests();
+
+    const channel = supabase
+      .channel("public:pto_requests")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "pto_requests" },
+        async () => {
+          await fetchRequests();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      isMounted = false;
+      try {
+        void supabase.removeChannel(channel);
+      } catch {}
+    };
+  }, []);
+  const addPTORequest = useCallback(async (request: Omit<PTORequest, "id" | "submittedDate" | "status">) => {
+    try {
+      const payload: any = {
+        employee_id: request.employeeId,
+        employee_name: request.employeeName,
+        employee_department: request.employeeDepartment,
+        start_date: request.startDate,
+        end_date: request.endDate,
+        days: request.days,
+        type: request.type,
+        reason: request.reason,
+        status: "pending",
+        submitted_date: new Date().toISOString().split("T")[0],
+      };
+
+      const { data, error } = await supabase
+        .from("pto_requests")
+        .insert(payload)
+        .select()
+        .maybeSingle();
+
+      if (error) {
+        console.warn("[Supabase] Could not add PTO request:", error.message);
+        // Fallback local update
+        const newRequest: PTORequest = {
+          ...request,
+          id: Date.now(),
+          submittedDate: new Date().toISOString().split("T")[0],
+          status: "pending",
+        };
+        setPTORequests((prev) => [...prev, newRequest]);
+        return;
+      }
+
+      if (data) {
+        setPTORequests((prev) => [
+          ...prev,
+          {
+            id: data.id,
+            employeeId: data.employee_id,
+            employeeName: data.employee_name,
+            employeeDepartment: data.employee_department,
+            startDate: data.start_date,
+            endDate: data.end_date,
+            days: data.days,
+            type: data.type,
+            status: data.status,
+            submittedDate: data.submitted_date,
+            reason: data.reason,
+          },
+        ]);
+      }
+    } catch (err) {
+      console.error("[PTO] addPTORequest error:", err);
+    }
   }, []);
 
-  const approvePTORequest = useCallback((id: number, approvedBy: string) => {
-    setPTORequests(prev =>
-      prev.map((req) =>
-        req.id === id
-          ? {
-              ...req,
-              status: "approved" as const,
-              approvedBy,
-              approvedDate: new Date().toISOString().split('T')[0],
-            }
-          : req
-      )
-    );
+  const approvePTORequest = useCallback(async (id: number, approvedBy: string) => {
+    try {
+      const payload = {
+        status: "approved",
+        approved_by: approvedBy,
+        approved_date: new Date().toISOString().split("T")[0],
+      };
+      const { error } = await supabase.from("pto_requests").update(payload).eq("id", id);
+      if (error) {
+        console.warn("[Supabase] Could not approve PTO request:", error.message);
+      }
+
+      setPTORequests((prev) =>
+        prev.map((req) =>
+          req.id === id
+            ? {
+                ...req,
+                status: "approved",
+                approvedBy,
+                approvedDate: payload.approved_date,
+              }
+            : req
+        )
+      );
+    } catch (err) {
+      console.error("[PTO] approvePTORequest error:", err);
+    }
   }, []);
 
-  const rejectPTORequest = useCallback((id: number, rejectionReason: string, rejectedBy: string) => {
-    setPTORequests(prev =>
-      prev.map((req) =>
-        req.id === id
-          ? {
-              ...req,
-              status: "rejected" as const,
-              rejectionReason,
-              approvedBy: rejectedBy,
-              approvedDate: new Date().toISOString().split('T')[0],
-            }
-          : req
-      )
-    );
+  const rejectPTORequest = useCallback(async (id: number, rejectionReason: string, rejectedBy: string) => {
+    try {
+      const payload = {
+        status: "rejected",
+        rejection_reason: rejectionReason,
+        approved_by: rejectedBy,
+        approved_date: new Date().toISOString().split("T")[0],
+      };
+      const { error } = await supabase.from("pto_requests").update(payload).eq("id", id);
+      if (error) {
+        console.warn("[Supabase] Could not reject PTO request:", error.message);
+      }
+
+      setPTORequests((prev) =>
+        prev.map((req) =>
+          req.id === id
+            ? {
+                ...req,
+                status: "rejected",
+                rejectionReason,
+                approvedBy: rejectedBy,
+                approvedDate: payload.approved_date,
+              }
+            : req
+        )
+      );
+    } catch (err) {
+      console.error("[PTO] rejectPTORequest error:", err);
+    }
   }, []);
 
   const cancelPTORequest = useCallback((id: number) => {

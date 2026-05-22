@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Calendar, ChevronLeft, ChevronRight, Sun, Moon, Home, Plane, Send, AlertCircle, Bell, ArrowRight, Search, Filter } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useEmployees, Employee } from "../contexts/EmployeeContext";
+import { useNotifications } from "../contexts/NotificationContext";
 
 type ShiftType = "day" | "night" | "off" | "vacation" | null;
 
@@ -21,7 +22,8 @@ export function EmployeeScheduleView() {
   });
   const [showChangeRequestModal, setShowChangeRequestModal] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [pendingNotifications, setPendingNotifications] = useState(2); // Mock pending notifications
+  const { getNotificationsForUser } = useNotifications();
+  const [pendingNotifications, setPendingNotifications] = useState(0);
   const [schedule, setSchedule] = useState<ScheduleEntry[]>([]);
   const [allSchedules, setAllSchedules] = useState<ScheduleEntry[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -32,6 +34,20 @@ export function EmployeeScheduleView() {
   const currentEmployeeId = user?.id;
 
   const { employees } = useEmployees();
+
+  useEffect(() => {
+    if (!user) {
+      setPendingNotifications(0);
+      return;
+    }
+
+    try {
+      const notes = getNotificationsForUser(user.role, user.id, user.department || undefined);
+      setPendingNotifications(notes.filter(n => !n.read).length);
+    } catch (err) {
+      setPendingNotifications(0);
+    }
+  }, [user, getNotificationsForUser]);
 
   const employeeMap = useMemo(
     () => Object.fromEntries(employees.map((employee) => [employee.id, employee])),
@@ -572,7 +588,8 @@ export function EmployeeScheduleView() {
 
                 const display = getShiftDisplay(day.shift);
                 const Icon = display?.icon;
-                const isToday = day.date === 10 && selectedMonth.getMonth() === 4; // Mock today
+                const today = new Date();
+                const isToday = day.date === today.getDate() && selectedMonth.getMonth() === today.getMonth();
 
                 return (
                   <div
