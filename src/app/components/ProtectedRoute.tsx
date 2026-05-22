@@ -9,11 +9,7 @@ interface ProtectedRouteProps {
 export function ProtectedRoute({ element: Component, allowedRoles }: ProtectedRouteProps) {
   const { user, isAuthenticated, loading } = useAuth();
 
-  if (loading) {
-    return null;
-  }
-
-  if (!isAuthenticated) {
+  if (!loading && !user) {
     return <Navigate to="/login" replace />;
   }
 

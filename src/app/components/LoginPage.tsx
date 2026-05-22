@@ -17,21 +17,58 @@ export function LoginPage() {
   const [resetMessage, setResetMessage] = useState("");
   const [isResetting, setIsResetting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleSubmit = async (
+  e: React.FormEvent
+) => {
+  e.preventDefault();
 
-    try {
-      setIsLoading(true);
-      setError("");
+  try {
+    console.log("Login submit", { email });
+    setIsLoading(true);
+    setError("");
 
-      await login(email.trim(), password);
-      navigate("/");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed. Please try again.");
-    } finally {
-      setIsLoading(false);
+    const loginPromise = login(email, password);
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      const timeoutId = window.setTimeout(() => {
+        reject(new Error("Login timed out. Please check your network and try again."));
+      }, 15000);
+
+      loginPromise.finally(() => {
+        window.clearTimeout(timeoutId);
+      });
+    });
+
+    await Promise.race([loginPromise, timeoutPromise]);
+
+    console.log("Login successful");
+    console.log("Login complete, navigating to dashboard");
+
+    navigate("/", { replace: true });
+  } catch (err: any) {
+
+    console.error("Login submit error", err);
+
+    const message = err?.message || "Login failed";
+    const status = err?.status || err?.statusText || err?.code;
+    const details = err?.details || err?.hint || err?.error_description;
+
+    let fullMessage = message;
+    if (status) {
+      fullMessage += ` (${status})`;
     }
-  };
+    if (details) {
+      fullMessage += ` - ${details}`;
+    }
+
+    setError(fullMessage);
+
+  } finally {
+
+    console.log("Login submit finally");
+    setIsLoading(false);
+
+  }
+};
 
   const handleResetPassword = async () => {
     if (!resetEmail) {

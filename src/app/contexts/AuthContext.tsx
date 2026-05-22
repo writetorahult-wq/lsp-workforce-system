@@ -10,22 +10,18 @@ interface User {
   role: UserRole;
   department: string;
   position?: string;
-  team?: string;
+  team?: string | null;
 }
 
 interface AuthContextType {
   user: User | null;
-  login: (email: string, password: string) => Promise<UserRole>;
+  login: (email: string, password: string) => Promise<string>;
   logout: () => Promise<void>;
   isAuthenticated: boolean;
   loading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-const roleFromEmail = (email: string): UserRole => {
-  return "employee";
-};
 
 const defaultDepartment = (role: UserRole) => {
   if (role === "hr_admin") return "Executive";
@@ -39,9 +35,13 @@ const defaultPosition = (role: UserRole) => {
   return "Employee";
 };
 
+// NOTE: Demo/fallback users have been removed. Authentication is Supabase-only.
+
 async function getUserFromEmail(email: string): Promise<User | null> {
   const normalizedEmail = email.trim().toLowerCase();
+
   if (!normalizedEmail) {
+    console.warn("[Auth] getUserFromEmail called without email");
     return null;
   }
 
@@ -51,68 +51,154 @@ async function getUserFromEmail(email: string): Promise<User | null> {
     .eq("email", normalizedEmail)
     .maybeSingle();
 
-  const role = roleFromEmail(normalizedEmail);
-
   if (error) {
     console.warn("[Supabase] Error fetching employee record:", error.message);
+    return null;
   }
 
-  if (data && data.email) {
-    return {
-      id: data.id,
-      name: data.name || normalizedEmail,
-      email: data.email,
-      role: (data.role as UserRole) || role,
-      department: data.department || defaultDepartment(role),
-      position: data.position || defaultPosition(role),
-      team: data.team ?? (role === "team_leader" ? "Leadership" : undefined),
-    };
+  if (!data || !data.email) {
+    console.warn("[Auth] No employee record found for", normalizedEmail);
+    return null;
   }
 
+  const resolvedRole = (data.role as UserRole) || "employee";
   return {
-    id: 0,
-    name: normalizedEmail,
-    email: normalizedEmail,
-    role,
-    department: defaultDepartment(role),
-    position: defaultPosition(role),
-    team: role === "team_leader" ? "Leadership" : undefined,
+    id: data.id,
+    name: data.name || normalizedEmail,
+    email: data.email,
+    role: resolvedRole,
+    department: data.department || defaultDepartment(resolvedRole),
+    position: data.position || defaultPosition(resolvedRole),
+    team: data.team ?? (resolvedRole === "team_leader" ? "Leadership" : undefined),
   };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [initializing, setInitializing] = useState(true);
 
-  const setUserFromSession = async (sessionUser: any) => {
-    if (!sessionUser?.email) {
+  const setUserFromSession = async (sessionUser: any): Promise<User | null> => {
+    try {
+      if (!sessionUser) {
+        setUser(null);
+        return null;
+      }
+
+      // Try several common locations for an email on the Supabase session user
+      const candidateEmail = (
+        sessionUser.email ||
+        sessionUser.user_metadata?.email ||
+        sessionUser.identities?.[0]?.identity_data?.email ||
+        null
+      );
+
+      if (!candidateEmail) {
+        console.warn("[Auth] No email found on session user", sessionUser);
+        setUser(null);
+        return null;
+      }
+
+      // Centralized lookup that normalizes email and maps DB fields to User
+      const employee = await getUserFromEmail(candidateEmail);
+
+      if (!employee) {
+        console.warn("[Auth] No employee record found for", candidateEmail, "- creating minimal employee record");
+        try {
+          const nameFromEmail = String(candidateEmail).split("@")[0] || candidateEmail;
+          const insertPayload = {
+            email: candidateEmail.trim().toLowerCase(),
+            name: nameFromEmail,
+            role: "employee",
+            department: defaultDepartment("employee" as UserRole),
+          } as any;
+
+          const { data: created, error: createErr } = await supabase
+            .from("employees")
+            .insert(insertPayload)
+            .select("id, name, email, role, department, position, team")
+            .maybeSingle();
+
+          if (createErr) {
+            console.error("[Auth] Failed to create employee record:", createErr);
+            setUser(null);
+            return null;
+          }
+
+          if (!created) {
+            console.error("[Auth] Employee creation returned no data");
+            setUser(null);
+            return null;
+          }
+
+          // use the created record
+          const createdUser: User = {
+            id: created.id,
+            name: created.name,
+            email: created.email,
+            role: created.role as UserRole,
+            department: created.department,
+            position: created.position,
+            team: created.team,
+          };
+          setUser(createdUser);
+          return createdUser;
+        } catch (insertErr) {
+          console.error("[Auth] Error creating fallback employee:", insertErr);
+          setUser(null);
+          return null;
+        }
+      }
+
+      const resolvedUser: User = {
+        id: employee.id,
+        name: employee.name,
+        email: employee.email,
+        role: employee.role as UserRole,
+        department: employee.department,
+        position: employee.position,
+        team: employee.team,
+      };
+
+      setUser(resolvedUser);
+      return resolvedUser;
+    } catch (err) {
+      console.error("[Auth] Auth load error:", err);
       setUser(null);
-      return;
+      return null;
+    } finally {
+      setLoading(false);
     }
-
-    const authUser = await getUserFromEmail(sessionUser.email);
-    setUser(authUser);
   };
 
   useEffect(() => {
     let isMounted = true;
     let loadTimeout: ReturnType<typeof setTimeout> | null = null;
+    let authStateHandled = false;
 
     const loadSession = async () => {
       try {
         const { data } = await supabase.auth.getSession();
         if (!isMounted) return;
 
-        await setUserFromSession(data.session?.user ?? null);
+        if (!authStateHandled) {
+          if (data.session?.user) {
+            await setUserFromSession(data.session.user);
+          } else {
+            setUser(null);
+          }
+        }
       } catch (error) {
-        console.warn("[Auth] Failed to load session", error);
+        console.error("[Auth] Failed to load session", error);
         if (!isMounted) return;
         setUser(null);
       } finally {
         if (isMounted) {
+          setInitializing(false);
           setLoading(false);
           if (loadTimeout) {
             clearTimeout(loadTimeout);
+            loadTimeout = null;
           }
         }
       }
@@ -121,22 +207,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loadTimeout = setTimeout(() => {
       if (isMounted) {
         console.warn("[Auth] Session load timed out, falling back to unauthenticated state.");
+        setInitializing(false);
         setLoading(false);
       }
-    }, 3000);
+    }, 10000);
 
     loadSession();
 
-    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!isMounted) return;
+      authStateHandled = true;
 
-      try {
-        await setUserFromSession(session?.user ?? null);
-      } catch (error) {
-        console.warn("[Auth] Error handling auth state change", error);
+      if (session?.user) {
+        void setUserFromSession(session.user)
+          .catch((error) => {
+            console.error("[Auth] Error handling auth state change", error);
+          })
+          .finally(() => {
+            if (isMounted) {
+              setInitializing(false);
+              setLoading(false);
+            }
+          });
+      } else {
         setUser(null);
-      } finally {
         if (isMounted) {
+          setInitializing(false);
           setLoading(false);
         }
       }
@@ -151,17 +247,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = async (email: string, password: string): Promise<UserRole> => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-
-    if (error || !data.session?.user) {
-      throw error ?? new Error("Login failed. Please check your credentials.");
+  const login = async (
+    email: string,
+    password: string
+  ): Promise<string> => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      throw new Error("Please enter your email.");
     }
 
-    const authUser = await getUserFromEmail(data.session.user.email || email);
-    setUser(authUser);
-    setLoading(false);
-    return authUser?.role ?? roleFromEmail(email);
+    if (!password) {
+      throw new Error("Please enter your password.");
+    }
+
+    setLoading(true);
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password,
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      const sessUser = data?.session?.user || data?.user;
+      if (sessUser) {
+        const resolved = await setUserFromSession(sessUser);
+        if (!resolved) {
+          // If there's no matching employee record, treat as login failure
+          throw new Error("No employee record found for this account.");
+        }
+        return resolved.role || "employee";
+      }
+
+      throw new Error("Authentication failed: no session returned.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const logout = async () => {
@@ -176,7 +300,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         logout,
         isAuthenticated: !!user,
-        loading,
+        loading: initializing || loading,
       }}
     >
       {children}

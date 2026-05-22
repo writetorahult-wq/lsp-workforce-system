@@ -21,6 +21,16 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import { useAuth } from "./contexts/AuthContext";
 import type { UserRole } from "./contexts/AuthContext";
 
+function LoginRoute() {
+  const { user } = useAuth();
+
+  if (user) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <LoginPage />;
+}
+
 function ProtectedScheduling() {
   return <ProtectedRoute element={SchedulingPage} allowedRoles={["team_leader", "hr_admin"]} />;
 }
@@ -78,7 +88,7 @@ function RoleBasedDashboard() {
 export const router = createBrowserRouter([
   {
     path: "/login",
-    Component: LoginPage,
+    Component: LoginRoute,
   },
   {
     path: "/",
