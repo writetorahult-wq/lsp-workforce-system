@@ -3,6 +3,7 @@ import { router } from "./routes";
 
 import { AuthProvider } from "./contexts/AuthContext";
 import { PTOProvider } from "./contexts/PTOContext";
+import { PreferredScheduleProvider } from "./contexts/PreferredScheduleContext";
 import { NotificationProvider } from "./contexts/NotificationContext";
 import { EmployeeProvider } from "./contexts/EmployeeContext";
 import { TimesheetProvider } from "./contexts/TimesheetContext";
@@ -14,11 +15,13 @@ export default function App() {
       <ToastProvider>
         <NotificationProvider>
           <PTOProvider>
-            <EmployeeProvider>
-              <TimesheetProvider>
-                <RouterProvider router={router} />
-              </TimesheetProvider>
-            </EmployeeProvider>
+            <PreferredScheduleProvider>
+              <EmployeeProvider>
+                <TimesheetProvider>
+                  <RouterProvider router={router} />
+                </TimesheetProvider>
+              </EmployeeProvider>
+            </PreferredScheduleProvider>
           </PTOProvider>
         </NotificationProvider>
       </ToastProvider>

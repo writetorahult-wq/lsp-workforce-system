@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { usePTO } from "../contexts/PTOContext";
+import { usePreferredSchedule } from "../contexts/PreferredScheduleContext";
 import { useNotifications } from "../contexts/NotificationContext";
 import { useToast } from "../contexts/ToastContext";
 import { useEmployees } from "../contexts/EmployeeContext";
@@ -33,6 +34,8 @@ interface ScheduleEntry {
   employeeId: number;
   date: string;
   shift: ShiftType;
+  preferenceStatus?: "honored" | "overridden" | "not_applicable";
+  preferenceReason?: string;
 }
 
 interface Employee {
@@ -53,6 +56,7 @@ interface Conflict {
 export function AutoSchedulingPage() {
   const { user } = useAuth();
   const { ptoRequests } = usePTO();
+  const { preferredScheduleRequests, recordPreferenceOverride } = usePreferredSchedule();
   const { addNotification } = useNotifications();
   const toast = useToast();
   const [showGeneratorModal, setShowGeneratorModal] = useState(false);
@@ -105,11 +109,9 @@ export function AutoSchedulingPage() {
     const newSchedule: ScheduleEntry[] = [];
     const newConflicts: Conflict[] = [];
 
-    // Parse date range
     const startDate = new Date(genStartDate);
     const endDate = new Date(genEndDate);
     const daysDiff = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-
     const source = allEmployees && allEmployees.length > 0 ? allEmployees : employees;
 
     const normalizeValue = (value?: string) => {
@@ -139,11 +141,7 @@ export function AutoSchedulingPage() {
       };
     };
 
-    const doesEmployeeMatchSelection = (
-      employee: any,
-      department: string,
-      subteam?: string
-    ) => {
+    const doesEmployeeMatchSelection = (employee: any, department: string, subteam?: string) => {
       const empDepartment = normalizeValue(employee.department);
       const empTeam = normalizeValue(employee.team);
       const empSubteam = normalizeValue(employee.subteam);
@@ -154,23 +152,64 @@ export function AutoSchedulingPage() {
 
       if (subteam) {
         const departmentWithSubteam = `${department} ${subteam}`;
+        const departmentTokens = empDepartment.split(" ");
+
         return (
           empDepartment === departmentWithSubteam ||
-          (empDepartment === department && (empTeam === subteam || empSubteam === subteam)) ||
           empTeam === departmentWithSubteam ||
           empSubteam === departmentWithSubteam ||
-          (empDepartment.startsWith(`${department}`) && empDepartment.includes(subteam))
+          (empDepartment === department && (empTeam === subteam || empSubteam === subteam)) ||
+          (empDepartment.startsWith(`${department} `) && departmentTokens.includes(subteam))
         );
       }
 
       return empDepartment === department || empDepartment.startsWith(`${department} `);
     };
 
-    const { department: selectedDepartment, subteam: selectedSubteam } = parseDepartmentSelection(genDepartment);
+    const getWeekdayName = (date: Date) => date.toLocaleDateString("en-US", { weekday: "long" });
+    const isBetweenDates = (dateKey: string, start: string, end?: string) => {
+      if (end) {
+        return dateKey >= start && dateKey <= end;
+      }
+      return dateKey >= start;
+    };
 
-    const targetEmployees = source.filter((e) =>
-      doesEmployeeMatchSelection(e, selectedDepartment, selectedSubteam)
-    );
+    const getEmployeeActivePreference = (employee: Employee, dateKey: string) => {
+      const weekday = getWeekdayName(new Date(dateKey));
+      return preferredScheduleRequests.find((pref) =>
+        pref.employeeId === employee.id &&
+        pref.status === "approved" &&
+        isBetweenDates(dateKey, pref.startDate, pref.endDate)
+      );
+    };
+
+    const getPreferredShiftForDate = (pref?: ReturnType<typeof getEmployeeActivePreference>) => {
+      if (!pref) return "any";
+      return pref.preferredShift || "any";
+    };
+
+    const getSoftOffForDate = (pref: ReturnType<typeof getEmployeeActivePreference> | undefined, weekday: string, dateKey: string) => {
+      if (!pref) return false;
+      const unavailableByDate = pref.unavailableDays.some((day) => day === dateKey);
+      const unavailableByWeekday = pref.unavailableDays.some((day) => day.toLowerCase() === weekday.toLowerCase());
+      return pref.recurringDaysOff.includes(weekday) || unavailableByWeekday || unavailableByDate;
+    };
+
+    const compareCandidates = (a: { stat: any; softOff: boolean }, b: { stat: any; softOff: boolean }) => {
+      if (a.softOff !== b.softOff) {
+        return Number(a.softOff) - Number(b.softOff);
+      }
+      if (a.stat.totalAssigned !== b.stat.totalAssigned) {
+        return a.stat.totalAssigned - b.stat.totalAssigned;
+      }
+      if (a.stat.lastAssignedDay !== b.stat.lastAssignedDay) {
+        return a.stat.lastAssignedDay - b.stat.lastAssignedDay;
+      }
+      return a.stat.employeeId - b.stat.employeeId;
+    };
+
+    const { department: selectedDepartment, subteam: selectedSubteam } = parseDepartmentSelection(genDepartment);
+    const targetEmployees = source.filter((e) => doesEmployeeMatchSelection(e, selectedDepartment, selectedSubteam));
 
     if (targetEmployees.length === 0) {
       console.warn("[AutoSchedulingPage] No target employees matched for schedule generation", {
@@ -188,7 +227,6 @@ export function AutoSchedulingPage() {
       });
     }
 
-    // Check if we have enough employees
     if (targetEmployees.length < genRequiredCount) {
       newConflicts.push({
         type: "missing",
@@ -207,56 +245,44 @@ export function AutoSchedulingPage() {
       index: empIdx,
     }));
 
-    const getOffPriority = (stat: typeof employeeStats[number]) => {
-      let score = 0;
-      if (stat.consecutiveOffDays === 1) score += 1200; // extend a 2-day off block
-      if (stat.consecutiveWorkDays >= 5) score += 900; // force some rest after long runs
-      score += stat.totalAssigned * 10; // give extra rest to heavier workloads
-      score += stat.consecutiveWorkDays * 5; // workers with longer streaks are better off candidates
-      if (stat.consecutiveOffDays > 1) score -= 300; // avoid too many consecutive off days
-      return score;
-    };
-
     for (let dayOffset = 0; dayOffset < daysDiff; dayOffset++) {
       const currentDate = new Date(startDate);
       currentDate.setDate(currentDate.getDate() + dayOffset);
       const dateStr = `${currentDate.toLocaleString('default', { month: 'long' })} ${currentDate.getDate()}`;
       const dateKey = currentDate.toISOString().split('T')[0];
+      const weekday = getWeekdayName(currentDate);
 
       const availableEmployees = targetEmployees.filter((emp) => {
-        const hasPTO = genPTOPrevention && approvedPTORequests.some(pto =>
-          pto.employeeId === emp.id &&
-          dateKey >= pto.startDate &&
-          dateKey <= pto.endDate
+        const hasPTO = genPTOPrevention && approvedPTORequests.some((pto) =>
+          pto.employeeId === emp.id && dateKey >= pto.startDate && dateKey <= pto.endDate
         );
         return !hasPTO;
       });
 
-      const requiredWorkCount = Math.min(genRequiredCount, availableEmployees.length);
-      const offCount = Math.max(0, availableEmployees.length - requiredWorkCount);
+      const candidateStats = availableEmployees
+        .map((emp) => {
+          const stat = employeeStats.find((s) => s.employeeId === emp.id);
+          const pref = getEmployeeActivePreference(emp, dateKey);
+          return {
+            employee: emp,
+            stat,
+            pref,
+            softOff: getSoftOffForDate(pref, weekday, dateKey),
+          };
+        })
+        .filter((item) => item.stat);
 
-      const offCandidates = availableEmployees
-        .map((emp) => employeeStats.find((s) => s.employeeId === emp.id))
-        .filter(Boolean) as typeof employeeStats;
+      const hardWorkCandidates = candidateStats.filter((item) => !item.softOff);
+      const softOffCandidates = candidateStats.filter((item) => item.softOff);
+      const sortedHard = hardWorkCandidates.sort(compareCandidates);
+      const sortedSoft = softOffCandidates.sort(compareCandidates);
 
-      const selectedOffIds = new Set(
-        [...offCandidates]
-          .sort((a, b) => {
-            const priorityDiff = getOffPriority(b) - getOffPriority(a);
-            if (priorityDiff !== 0) return priorityDiff;
-            if (b.totalAssigned !== a.totalAssigned) return b.totalAssigned - a.totalAssigned;
-            if (a.consecutiveWorkDays !== b.consecutiveWorkDays) return b.consecutiveWorkDays - a.consecutiveWorkDays;
-            return a.lastAssignedDay - b.lastAssignedDay;
-          })
-          .slice(0, offCount)
-          .map((stat) => stat.employeeId)
-      );
+      const selectedWork = [...sortedHard].slice(0, genRequiredCount);
+      if (selectedWork.length < genRequiredCount) {
+        selectedWork.push(...sortedSoft.slice(0, genRequiredCount - selectedWork.length));
+      }
 
-      const selectedSet = new Set(
-        availableEmployees
-          .filter((emp) => !selectedOffIds.has(emp.id))
-          .map((emp) => emp.id)
-      );
+      const selectedWorkIds = new Set(selectedWork.map((item) => item.employee.id));
 
       if (availableEmployees.length < genRequiredCount) {
         newConflicts.push({
@@ -269,20 +295,16 @@ export function AutoSchedulingPage() {
 
       targetEmployees.forEach((emp) => {
         const stat = employeeStats.find((s) => s.employeeId === emp.id);
-        const hasPTO = genPTOPrevention && approvedPTORequests.some(pto =>
-          pto.employeeId === emp.id &&
-          dateKey >= pto.startDate &&
-          dateKey <= pto.endDate
+        const hasPTO = genPTOPrevention && approvedPTORequests.some((pto) =>
+          pto.employeeId === emp.id && dateKey >= pto.startDate && dateKey <= pto.endDate
         );
 
         if (hasPTO) {
-          newSchedule.push({ employeeId: emp.id, date: dateStr, shift: "vacation" });
-          newConflicts.push({
-            type: "pto",
-            severity: "high",
-            message: `${emp.name} has approved PTO on ${dateStr}`,
+          newSchedule.push({
             employeeId: emp.id,
             date: dateStr,
+            shift: "vacation",
+            preferenceStatus: "not_applicable",
           });
           if (stat) {
             stat.consecutiveWorkDays = 0;
@@ -291,16 +313,26 @@ export function AutoSchedulingPage() {
           return;
         }
 
-        const assigned = selectedSet.has(emp.id);
+        const pref = getEmployeeActivePreference(emp, dateKey);
+        const isSoftOff = getSoftOffForDate(pref, weekday);
+        const assigned = selectedWorkIds.has(emp.id);
         let shift: ShiftType = assigned ? "day" : "off";
+        let preferenceStatus: ScheduleEntry["preferenceStatus"] = "not_applicable";
+        let preferenceReason: string | undefined;
 
         if (assigned) {
-          if (genShiftType === "night") {
+          const preferredShift = getPreferredShiftForDate(pref);
+          if (preferredShift === "night") {
+            shift = "night";
+          } else if (genShiftType === "night") {
             shift = "night";
           } else if (genShiftType === "both") {
             const pattern: ShiftType[] = ["day", "night"];
             const empIdx = stat?.index ?? 0;
             shift = pattern[(empIdx + dayOffset) % pattern.length];
+            if (preferredShift === "day") shift = "day";
+          } else {
+            shift = "day";
           }
 
           if (stat) {
@@ -309,24 +341,73 @@ export function AutoSchedulingPage() {
             stat.consecutiveOffDays = 0;
             stat.lastAssignedDay = dayOffset;
           }
+
+          if (pref) {
+            if (isSoftOff) {
+              preferenceStatus = "overridden";
+              preferenceReason = "Preference overridden due to staffing requirements";
+              newConflicts.push({
+                type: "missing",
+                severity: "medium",
+                message: `${emp.name}'s recurring preference for ${weekday} was overridden to meet staffing requirements`,
+                employeeId: emp.id,
+                date: dateStr,
+              });
+              void recordPreferenceOverride({
+                employeeId: emp.id,
+                preferenceId: pref.id,
+                scheduleDate: dateKey,
+                overrideReason: "Staffing requirements required assigning this employee on a preferred day off",
+              });
+            } else if (pref.preferredShift !== "any" && pref.preferredShift !== shift) {
+              preferenceStatus = "overridden";
+              preferenceReason = `Preferred ${pref.preferredShift} shift not available`;
+              newConflicts.push({
+                type: "missing",
+                severity: "medium",
+                message: `${emp.name}'s preferred ${pref.preferredShift} shift could not be honored on ${dateStr}`,
+                employeeId: emp.id,
+                date: dateStr,
+              });
+              void recordPreferenceOverride({
+                employeeId: emp.id,
+                preferenceId: pref.id,
+                scheduleDate: dateKey,
+                overrideReason: `Preferred ${pref.preferredShift} shift could not be honored`,
+              });
+            } else {
+              preferenceStatus = "honored";
+            }
+          }
         } else {
           if (stat) {
             stat.consecutiveWorkDays = 0;
             stat.consecutiveOffDays += 1;
           }
+
+          if (pref && isSoftOff) {
+            preferenceStatus = "honored";
+          } else if (pref) {
+            preferenceStatus = "honored";
+          }
         }
 
-        newSchedule.push({ employeeId: emp.id, date: dateStr, shift });
+        newSchedule.push({
+          employeeId: emp.id,
+          date: dateStr,
+          shift,
+          preferenceStatus,
+          preferenceReason,
+        });
       });
     }
 
-    // Check for understaffed shifts
     for (let dayOffset = 0; dayOffset < daysDiff; dayOffset++) {
       const currentDate = new Date(startDate);
       currentDate.setDate(currentDate.getDate() + dayOffset);
       const dateStr = `${currentDate.toLocaleString('default', { month: 'long' })} ${currentDate.getDate()}`;
       const assignedCount = newSchedule.filter(
-        s => s.date === dateStr && (s.shift === "day" || s.shift === "night")
+        (s) => s.date === dateStr && (s.shift === "day" || s.shift === "night")
       ).length;
 
       if (assignedCount < genRequiredCount) {
@@ -334,14 +415,13 @@ export function AutoSchedulingPage() {
           type: "understaffed",
           severity: "high",
           message: `${dateStr}: Only ${assignedCount} of ${genRequiredCount} required staff assigned`,
-          date: dateStr
+          date: dateStr,
         });
       }
     }
 
-    // Remove duplicate conflicts
     const uniqueConflicts = newConflicts.filter((conflict, index, self) =>
-      index === self.findIndex(c => c.message === conflict.message)
+      index === self.findIndex((c) => c.message === conflict.message)
     );
 
     setGeneratedSchedule(newSchedule);
@@ -439,27 +519,63 @@ export function AutoSchedulingPage() {
     setShowExportMessage(true);
     toast.info("Export Started", `Preparing ${format.toUpperCase()} export...`);
 
-    // Simulate export
+    const buildExportRows = () => {
+      return generatedSchedule.map((entry) => {
+        const employee = employees.find((emp) => emp.id === entry.employeeId);
+        return {
+          Date: entry.date,
+          Employee: employee?.name ?? String(entry.employeeId),
+          Department: employee?.department ?? "Unknown",
+          Shift: entry.shift,
+          PreferenceStatus: entry.preferenceStatus ?? "N/A",
+          PreferenceReason: entry.preferenceReason ?? "",
+        };
+      });
+    };
+
+    const downloadCSV = () => {
+      const rows = buildExportRows();
+      const headers = Object.keys(rows[0]);
+      const csvBody = [
+        headers.join(","),
+        ...rows.map((row) =>
+          headers
+            .map((header) => `"${String((row as any)[header]).replace(/"/g, '""')}"`)
+            .join(",")
+        ),
+      ].join("\r\n");
+      const blob = new Blob([csvBody], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "schedule_export.csv";
+      anchor.click();
+      URL.revokeObjectURL(url);
+    };
+
+    const printSchedule = () => {
+      window.print();
+    };
+
+    const sendEmail = () => {
+      alert("Schedule data prepared for email delivery. Please connect your mail service to complete sending.");
+    };
+
     setTimeout(() => {
-      let message = "";
       switch (format) {
         case "excel":
-          message = "Schedule exported as Excel file (schedule.xlsx)";
+          downloadCSV();
           break;
         case "pdf":
-          message = "Schedule exported as PDF file (schedule.pdf)";
-          break;
         case "print":
-          message = "Opening print dialog...";
-          window.print();
+          printSchedule();
           break;
         case "email":
-          message = "Schedule sent to all employees via email";
+          sendEmail();
           break;
       }
-      alert(message);
       setShowExportMessage(false);
-    }, 1000);
+    }, 300);
   };
 
   const handleResolveConflict = (conflictIndex: number) => {

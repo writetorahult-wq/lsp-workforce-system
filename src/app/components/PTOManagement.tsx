@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Calendar, Plus, CheckCircle, XCircle, Clock, Bell, X } from "lucide-react";
+import { Calendar, Plus, CheckCircle, XCircle, Clock, Bell, X, Heart } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { usePTO } from "../contexts/PTOContext";
+import { usePreferredSchedule } from "../contexts/PreferredScheduleContext";
 import { useNotifications } from "../contexts/NotificationContext";
 import { useToast } from "../contexts/ToastContext";
 import { PageHeader } from "./ui/PageHeader";
@@ -21,8 +22,17 @@ export function PTOManagement() {
   } = usePTO();
   const { addNotification } = useNotifications();
   const toast = useToast();
+  const {
+    preferredScheduleRequests,
+    addPreferredScheduleRequest,
+    approvePreferredScheduleRequest,
+    rejectPreferredScheduleRequest,
+    getEmployeePreferences,
+    getActivePreferences,
+  } = usePreferredSchedule();
 
   const [showRequestModal, setShowRequestModal] = useState(false);
+  const [showPreferenceModal, setShowPreferenceModal] = useState(false);
   const [showApprovalModal, setShowApprovalModal] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState<number | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
@@ -32,6 +42,15 @@ export function PTOManagement() {
   const [formEndDate, setFormEndDate] = useState("");
   const [formType, setFormType] = useState<"Vacation" | "Personal" | "Sick Leave" | "Family Emergency">("Vacation");
   const [formReason, setFormReason] = useState("");
+
+  const [prefRecurringDaysOff, setPrefRecurringDaysOff] = useState<string[]>([]);
+  const [prefUnavailableInput, setPrefUnavailableInput] = useState("");
+  const [prefPreferredShift, setPrefPreferredShift] = useState<"any" | "day" | "night">("any");
+  const [prefStartDate, setPrefStartDate] = useState("");
+  const [prefEndDate, setPrefEndDate] = useState("");
+  const [prefNotes, setPrefNotes] = useState("");
+  const [selectedRequestType, setSelectedRequestType] = useState<"pto" | "preference" | null>(null);
+  const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
   const isManager = user?.role === "team_leader" || user?.role === "hr_admin";
 
@@ -47,6 +66,14 @@ export function PTOManagement() {
     pending: myRequests.filter(r => r.status === "pending").reduce((sum, r) => sum + r.days, 0),
     remaining: 15 - myRequests.filter(r => r.status === "approved").reduce((sum, r) => sum + r.days, 0),
   };
+
+  const myPreferences = getEmployeePreferences(currentEmployeeId);
+  const activePreferences = myPreferences.filter((pref) => pref.status === "approved");
+  const pendingEmployeePreferences = myPreferences.filter((pref) => pref.status === "pending");
+  const pendingPreferenceApprovals = isManager
+    ? preferredScheduleRequests.filter((pref) => pref.status === "pending")
+    : [];
+  const totalPendingApprovals = pendingApprovals.length + pendingPreferenceApprovals.length;
 
   const handleSubmitRequest = (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,6 +129,101 @@ export function PTOManagement() {
     toast.success("Request Submitted", `Your ${formType.toLowerCase()} request for ${daysDiff} day(s) has been submitted to your manager`);
   };
 
+  const handleSubmitPreferenceRequest = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!prefStartDate) {
+      toast.error("Missing Start Date", "Please select a start date for your recurring preference.");
+      return;
+    }
+
+    const unavailableDays = prefUnavailableInput
+      .split(",")
+      .map((day) => day.trim())
+      .filter(Boolean);
+
+    addPreferredScheduleRequest({
+      employeeId: currentEmployeeId,
+      employeeEmail: user?.email || "",
+      employeeName: user?.name || "Employee",
+      employeeDepartment: user?.department || "Unknown",
+      recurringDaysOff: prefRecurringDaysOff,
+      unavailableDays,
+      preferredShift: prefPreferredShift,
+      notes: prefNotes,
+      startDate: prefStartDate,
+      endDate: prefEndDate || undefined,
+    });
+
+    addNotification({
+      type: "info",
+      title: "New Schedule Preference Request",
+      message: `${user?.name} submitted a recurring availability preference`,
+      employeeName: user?.name,
+      employeeDepartment: user?.department,
+      actionUrl: "/pto",
+      targetRoles: ["team_leader", "hr_admin"],
+    });
+
+    setPrefRecurringDaysOff([]);
+    setPrefUnavailableInput("");
+    setPrefPreferredShift("any");
+    setPrefStartDate("");
+    setPrefEndDate("");
+    setPrefNotes("");
+    setShowPreferenceModal(false);
+
+    toast.success("Preference Submitted", "Your recurring schedule preference has been submitted for review.");
+  };
+
+  const handleApprovePreference = (requestId: number) => {
+    const request = preferredScheduleRequests.find((pref) => pref.id === requestId);
+    approvePreferredScheduleRequest(requestId, user?.name || "Manager");
+
+    if (request) {
+      addNotification({
+        type: "success",
+        title: "Schedule Preference Approved ✓",
+        message: `Your recurring preference request has been approved by ${user?.name}`,
+        employeeName: user?.name,
+        actionUrl: "/pto",
+        targetEmployeeId: request.employeeId,
+      });
+
+      toast.success("Preference Approved", `${request.employeeName}'s recurring preference has been approved`);
+    }
+  };
+
+  const handleRejectPreference = (requestId: number) => {
+    if (!rejectionReason.trim()) {
+      toast.warning("Reason Required", "Please provide a reason for rejecting this preference request");
+      return;
+    }
+
+    const request = preferredScheduleRequests.find((pref) => pref.id === requestId);
+    rejectPreferredScheduleRequest(requestId, rejectionReason, user?.name || "Manager");
+
+    if (request) {
+      addNotification({
+        type: "error",
+        title: "Schedule Preference Rejected ✗",
+        message: `Your recurring preference request was rejected by ${user?.name}. Reason: ${rejectionReason}`,
+        employeeName: user?.name,
+        actionUrl: "/pto",
+        targetEmployeeId: request.employeeId,
+      });
+    }
+
+    setRejectionReason("");
+    setSelectedRequest(null);
+    setSelectedRequestType(null);
+    setShowApprovalModal(false);
+
+    if (request) {
+      toast.info("Preference Rejected", `${request.employeeName}'s recurring preference request has been rejected`);
+    }
+  };
+
   const handleApprove = (requestId: number) => {
     const request = ptoRequests.find(r => r.id === requestId);
     approvePTORequest(requestId, user?.name || "Manager");
@@ -145,6 +267,7 @@ export function PTOManagement() {
     setRejectionReason("");
     setSelectedRequest(null);
     setShowApprovalModal(false);
+    setSelectedRequestType(null);
 
     if (request) {
       toast.info("Request Rejected", `${request.employeeName}'s ${request.type} request has been rejected`);
@@ -200,29 +323,38 @@ export function PTOManagement() {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-3xl font-bold text-gray-900">PTO Management</h1>
-            {isManager && pendingApprovals.length > 0 && (
+            {isManager && totalPendingApprovals > 0 && (
               <div className="relative">
                 <Bell className="w-6 h-6 text-orange-600" />
                 <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center">
-                  {pendingApprovals.length}
+                  {totalPendingApprovals}
                 </span>
               </div>
             )}
           </div>
           <p className="text-gray-600 mt-1">
             {isManager
-              ? "Approve or reject PTO requests from your team"
-              : "Manage your time off requests and balance"}
+              ? "Approve or reject PTO and schedule preference requests from your team"
+              : "Manage your time off requests and recurring schedule preferences"}
           </p>
         </div>
         {!isManager && (
-          <button
-            onClick={() => setShowRequestModal(true)}
-            className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/30"
-          >
-            <Plus className="w-5 h-5" />
-            Request PTO
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setShowPreferenceModal(true)}
+              className="flex items-center gap-2 px-5 py-3 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 transition-colors shadow-lg shadow-purple-600/30"
+            >
+              <Heart className="w-5 h-5" />
+              Request Schedule Preference
+            </button>
+            <button
+              onClick={() => setShowRequestModal(true)}
+              className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/30"
+            >
+              <Plus className="w-5 h-5" />
+              Request PTO
+            </button>
+          </div>
         )}
       </div>
 
@@ -275,13 +407,81 @@ export function PTOManagement() {
         </div>
       )}
 
+      {!isManager && activePreferences.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">Approved Schedule Preferences</h2>
+              <p className="text-sm text-gray-500">Your recurring preference settings that have been approved.</p>
+            </div>
+          </div>
+
+          <div className="grid gap-4">
+            {activePreferences.map((pref) => (
+              <div key={pref.id} className="rounded-xl border border-gray-200 p-4 bg-gray-50">
+                <div className="flex flex-wrap gap-4 text-sm text-gray-600 mb-3">
+                  <span><strong>Range:</strong> {formatDate(pref.startDate)} - {pref.endDate ? formatDate(pref.endDate) : "Ongoing"}</span>
+                  <span><strong>Preferred Shift:</strong> {pref.preferredShift === "any" ? "Any" : pref.preferredShift}</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-700">
+                  <div>
+                    <p className="font-semibold">Recurring Days Off</p>
+                    <p>{pref.recurringDaysOff.length > 0 ? pref.recurringDaysOff.join(", ") : "None"}</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold">Unavailable Days</p>
+                    <p>{pref.unavailableDays.length > 0 ? pref.unavailableDays.join(", ") : "None"}</p>
+                  </div>
+                </div>
+                {pref.notes && (
+                  <div className="mt-3 text-sm text-gray-600">
+                    <p><strong>Notes:</strong> {pref.notes}</p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!isManager && pendingEmployeePreferences.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <h2 className="text-xl font-bold text-gray-900 mb-3">Pending Schedule Preference Requests</h2>
+          <div className="space-y-3 text-sm text-gray-700">
+            {pendingEmployeePreferences.map((pref) => (
+              <div key={pref.id} className="rounded-xl border border-gray-200 p-4 bg-gray-50">
+                <div className="flex flex-wrap gap-4 mb-2 text-gray-600">
+                  <span><strong>Requested:</strong> {formatDate(pref.startDate)} - {pref.endDate ? formatDate(pref.endDate) : "Ongoing"}</span>
+                  <span><strong>Status:</strong> Pending</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-700">
+                  <div>
+                    <p className="font-semibold">Preferred Shift</p>
+                    <p>{pref.preferredShift === "any" ? "Any" : pref.preferredShift}</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold">Recurring Days Off</p>
+                    <p>{pref.recurringDaysOff.length > 0 ? pref.recurringDaysOff.join(", ") : "None"}</p>
+                  </div>
+                </div>
+                {pref.notes && (
+                  <div className="mt-3 text-sm text-gray-600">
+                    <p><strong>Notes:</strong> {pref.notes}</p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Pending Approvals - Only for managers */}
-      {isManager && pendingApprovals.length > 0 && (
-        <div className="bg-orange-50 border-2 border-orange-200 rounded-xl p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <Bell className="w-6 h-6 text-orange-600" />
-            <h2 className="text-xl font-bold text-orange-900">
-              Pending Approvals ({pendingApprovals.length})
+{isManager && totalPendingApprovals > 0 && (
+          <div className="bg-orange-50 border-2 border-orange-200 rounded-xl p-6">
+            <div className="flex items-center gap-3 mb-4">
+              <Bell className="w-6 h-6 text-orange-600" />
+              <h2 className="text-xl font-bold text-orange-900">
+                Pending Approvals ({totalPendingApprovals})
             </h2>
           </div>
 
@@ -342,6 +542,7 @@ export function PTOManagement() {
                     <button
                       onClick={() => {
                         setSelectedRequest(request.id);
+                        setSelectedRequestType("pto");
                         setShowApprovalModal(true);
                       }}
                       className="px-4 py-2 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors flex items-center gap-2"
@@ -353,6 +554,79 @@ export function PTOManagement() {
                 </div>
               </div>
             ))}
+
+            {pendingPreferenceApprovals.length > 0 && (
+              <div className="bg-white rounded-xl border border-orange-200 p-6">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">Pending Schedule Preference Approvals</h3>
+                <div className="space-y-3">
+                  {pendingPreferenceApprovals.map((request) => (
+                    <div key={`pref-${request.id}`} className="bg-gray-50 rounded-lg p-4 border border-orange-100">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-3 mb-2">
+                            <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center">
+                              <span className="font-semibold text-purple-600 text-sm">
+                                {request.employeeName.split(" ").map(n => n[0]).join("")}
+                              </span>
+                            </div>
+                            <div>
+                              <p className="font-semibold text-gray-900">{request.employeeName}</p>
+                              <p className="text-sm text-gray-500">{request.employeeDepartment}</p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-4 text-sm mb-3">
+                            <div>
+                              <span className="text-gray-500">Requested Dates:</span>
+                              <span className="ml-2 font-semibold text-gray-900">{formatDate(request.startDate)} - {request.endDate ? formatDate(request.endDate) : "Ongoing"}</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-500">Preferred Shift:</span>
+                              <span className="ml-2 font-semibold text-gray-900">{request.preferredShift === "any" ? "Any" : request.preferredShift}</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-500">Recurring Days Off:</span>
+                              <span className="ml-2 font-semibold text-gray-900">{request.recurringDaysOff.join(", ") || "None"}</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-500">Unavailable Days:</span>
+                              <span className="ml-2 font-semibold text-gray-900">{request.unavailableDays.join(", ") || "None"}</span>
+                            </div>
+                          </div>
+
+                          <div className="bg-gray-50 p-3 rounded-lg">
+                            <p className="text-sm text-gray-600">
+                              <strong>Notes:</strong> {request.notes || "No additional notes."}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                          <button
+                            onClick={() => handleApprovePreference(request.id)}
+                            className="px-4 py-2 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors flex items-center gap-2"
+                          >
+                            <CheckCircle className="w-4 h-4" />
+                            Approve
+                          </button>
+                          <button
+                            onClick={() => {
+                              setSelectedRequest(request.id);
+                              setSelectedRequestType("preference");
+                              setShowApprovalModal(true);
+                            }}
+                            className="px-4 py-2 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors flex items-center gap-2"
+                          >
+                            <XCircle className="w-4 h-4" />
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -569,12 +843,135 @@ export function PTOManagement() {
         </div>
       )}
 
+      {/* Schedule Preference Modal */}
+      {showPreferenceModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full">
+            <div className="p-6 border-b border-gray-200 flex items-center justify-between">
+              <h2 className="text-2xl font-bold text-gray-900">Request Recurring Schedule Preference</h2>
+              <button
+                onClick={() => setShowPreferenceModal(false)}
+                className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitPreferenceRequest} className="p-6 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Start Date</label>
+                  <input
+                    type="date"
+                    value={prefStartDate}
+                    onChange={(e) => setPrefStartDate(e.target.value)}
+                    required
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">End Date</label>
+                  <input
+                    type="date"
+                    value={prefEndDate}
+                    onChange={(e) => setPrefEndDate(e.target.value)}
+                    min={prefStartDate || new Date().toISOString().split('T')[0]}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Preferred Shift</label>
+                <select
+                  value={prefPreferredShift}
+                  onChange={(e) => setPrefPreferredShift(e.target.value as any)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                >
+                  <option value="any">Any</option>
+                  <option value="day">Day</option>
+                  <option value="night">Night</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <p className="block text-sm font-semibold text-gray-700 mb-2">Recurring Days Off</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {daysOfWeek.map((day) => (
+                      <label key={day} className="inline-flex items-center gap-2 text-sm text-gray-700">
+                        <input
+                          type="checkbox"
+                          checked={prefRecurringDaysOff.includes(day)}
+                          onChange={() => {
+                            if (prefRecurringDaysOff.includes(day)) {
+                              setPrefRecurringDaysOff(prefRecurringDaysOff.filter((existing) => existing !== day));
+                            } else {
+                              setPrefRecurringDaysOff([...prefRecurringDaysOff, day]);
+                            }
+                          }}
+                          className="w-4 h-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500"
+                        />
+                        {day}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Unavailable Days</label>
+                  <input
+                    type="text"
+                    value={prefUnavailableInput}
+                    onChange={(e) => setPrefUnavailableInput(e.target.value)}
+                    placeholder="2025-01-01, 2025-02-14"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  />
+                  <p className="text-xs text-gray-500 mt-2">
+                    Enter comma-separated dates or constraints the scheduler should avoid.
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Notes</label>
+                <textarea
+                  value={prefNotes}
+                  onChange={(e) => setPrefNotes(e.target.value)}
+                  rows={4}
+                  placeholder="Optional notes for your schedule preference..."
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPreferenceModal(false)}
+                  className="flex-1 px-6 py-3 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 px-6 py-3 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 transition-colors"
+                >
+                  Submit Preference Request
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Rejection Modal */}
       {showApprovalModal && selectedRequest !== null && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full">
             <div className="p-6 border-b border-gray-200">
-              <h2 className="text-2xl font-bold text-gray-900">Reject PTO Request</h2>
+              <h2 className="text-2xl font-bold text-gray-900">
+                Reject {selectedRequestType === "preference" ? "Schedule Preference" : "PTO"} Request
+              </h2>
             </div>
 
             <div className="p-6 space-y-4">
@@ -597,6 +994,7 @@ export function PTOManagement() {
                   onClick={() => {
                     setShowApprovalModal(false);
                     setSelectedRequest(null);
+                    setSelectedRequestType(null);
                     setRejectionReason("");
                   }}
                   className="flex-1 px-6 py-3 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
@@ -604,7 +1002,13 @@ export function PTOManagement() {
                   Cancel
                 </button>
                 <button
-                  onClick={() => handleReject(selectedRequest)}
+                  onClick={() => {
+                    if (selectedRequestType === "preference") {
+                      handleRejectPreference(selectedRequest);
+                    } else {
+                      handleReject(selectedRequest);
+                    }
+                  }}
                   className="flex-1 px-6 py-3 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors"
                 >
                   Reject Request
