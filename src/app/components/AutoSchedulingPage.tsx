@@ -81,10 +81,10 @@ export function AutoSchedulingPage() {
   const [genConsecutivePrevention, setGenConsecutivePrevention] = useState(true);
   const [genForce15DayBlocks, setGenForce15DayBlocks] = useState(false);
 
-  const { employees } = useEmployees();
+  const { employees, allEmployees } = useEmployees();
 
   const schedulingEmployees: Employee[] = useMemo(
-    () => employees
+    () => (allEmployees || employees)
       .filter((user) => user.role !== "hr_admin")
       .map((user) => ({
         id: user.id,
@@ -92,7 +92,7 @@ export function AutoSchedulingPage() {
         department: user.department,
         position: user.role === "team_leader" ? "Team Leader" : "Employee",
       })),
-    [employees]
+    [allEmployees, employees]
   );
 
   // Use actual PTO data from context
@@ -110,12 +110,83 @@ export function AutoSchedulingPage() {
     const endDate = new Date(genEndDate);
     const daysDiff = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1;
 
-    // Filter employees by department
-    const targetEmployees = genDepartment === "All"
-      ? employees
-      : genDepartment === "Maintenance"
-      ? employees.filter((e) => e.department.startsWith("Maintenance"))
-      : employees.filter((e) => e.department === genDepartment);
+    const source = allEmployees && allEmployees.length > 0 ? allEmployees : employees;
+
+    const normalizeValue = (value?: string) => {
+      const normalized = value
+        ?.trim()
+        .toLowerCase()
+        .replace(/_/g, " ")
+        .replace(/\s+/g, " ") || "";
+
+      return normalized
+        .replace(/\bmaintanence\b/g, "maintenance")
+        .replace(/\bmaintainence\b/g, "maintenance")
+        .replace(/\bhr[_ ]admin\b/g, "hr admin");
+    };
+
+    const parseDepartmentSelection = (value: string) => {
+      const trimmed = normalizeValue(value);
+      const parts = trimmed.split(" ");
+
+      if (parts.length === 2 && parts[0] === "maintenance") {
+        return { department: "maintenance", subteam: parts[1] };
+      }
+
+      return {
+        department: trimmed,
+        subteam: parts.length > 1 ? parts.slice(1).join(" ") : undefined,
+      };
+    };
+
+    const doesEmployeeMatchSelection = (
+      employee: any,
+      department: string,
+      subteam?: string
+    ) => {
+      const empDepartment = normalizeValue(employee.department);
+      const empTeam = normalizeValue(employee.team);
+      const empSubteam = normalizeValue(employee.subteam);
+
+      if (department === "all") {
+        return true;
+      }
+
+      if (subteam) {
+        const departmentWithSubteam = `${department} ${subteam}`;
+        return (
+          empDepartment === departmentWithSubteam ||
+          (empDepartment === department && (empTeam === subteam || empSubteam === subteam)) ||
+          empTeam === departmentWithSubteam ||
+          empSubteam === departmentWithSubteam ||
+          (empDepartment.startsWith(`${department}`) && empDepartment.includes(subteam))
+        );
+      }
+
+      return empDepartment === department || empDepartment.startsWith(`${department} `);
+    };
+
+    const { department: selectedDepartment, subteam: selectedSubteam } = parseDepartmentSelection(genDepartment);
+
+    const targetEmployees = source.filter((e) =>
+      doesEmployeeMatchSelection(e, selectedDepartment, selectedSubteam)
+    );
+
+    if (targetEmployees.length === 0) {
+      console.warn("[AutoSchedulingPage] No target employees matched for schedule generation", {
+        genDepartment,
+        selectedDepartment,
+        selectedSubteam,
+        sourceCount: source.length,
+        sourceEmployees: source.map((e) => ({
+          id: e.id,
+          name: e.name,
+          department: e.department,
+          team: e.team,
+          subteam: e.subteam,
+        })),
+      });
+    }
 
     // Check if we have enough employees
     if (targetEmployees.length < genRequiredCount) {
@@ -422,9 +493,10 @@ export function AutoSchedulingPage() {
   };
 
   // Calculate stats
+  const sourceForOverview = allEmployees && allEmployees.length > 0 ? allEmployees : employees;
   const filteredEmployees = selectedDepartment === "all"
-    ? employees
-    : employees.filter(e => e.department === selectedDepartment);
+    ? sourceForOverview
+    : sourceForOverview.filter(e => e.department === selectedDepartment);
 
   const totalShifts = generatedSchedule.filter(s => s.shift === "day" || s.shift === "night").length;
   const totalDays = generatedSchedule.length > 0

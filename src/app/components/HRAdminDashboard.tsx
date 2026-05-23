@@ -26,8 +26,10 @@ export function HRAdminDashboard() {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Calculate stats from fake users data
   const { employees } = useEmployees();
+  const currentEmployeeRow = user ? employees.find((u) => u.email === user.email) : undefined;
+  const debugVisibleCount = employees.length;
+  const debugLeaderGroup = currentEmployeeRow?.leaderGroup || currentEmployeeRow?.team || "N/A";
 
   const stats = useMemo(() => {
     const totalEmployees = employees.length;
@@ -37,11 +39,11 @@ export function HRAdminDashboard() {
 
     return [
       { label: "Total Employees", value: totalEmployees.toString(), change: "Across all departments", color: "blue", link: "/employees" },
-      { label: "Active Workforce", value: activeEmployees.toString(), change: `${((activeEmployees/totalEmployees)*100).toFixed(1)}% of total`, color: "green", link: "/attendance" },
+      { label: "Active Workforce", value: activeEmployees.toString(), change: totalEmployees > 0 ? `${((activeEmployees / totalEmployees) * 100).toFixed(1)}% of total` : "0% of total", color: "green", link: "/attendance" },
       { label: "Team Leaders", value: teamLeaders.toString(), change: "Management staff", color: "purple", link: "/manager" },
       { label: "Departments", value: departments.toString(), change: "Organizational units", color: "orange", link: "/hr-admin" },
     ];
-  }, []);
+  }, [employees]);
 
   // Use employees data for employee list view
   const employeeRows = useMemo(() => {
@@ -124,6 +126,14 @@ export function HRAdminDashboard() {
           <h1 className="text-3xl font-bold text-gray-900">HR Admin Dashboard</h1>
           <p className="text-gray-600 mt-1">Manage employees and HR operations</p>
           <p className="text-sm text-gray-500 mt-1">Chicago Plant - Full System Access</p>
+          <div className="mt-3 rounded-lg border border-gray-200 bg-slate-50 p-3 text-sm text-slate-700">
+            <div className="font-semibold text-slate-900">Debug</div>
+            <div className="grid grid-cols-1 gap-1 md:grid-cols-3">
+              <div>Visible employees: <span className="font-semibold">{debugVisibleCount}</span></div>
+              <div>Current user email: <span className="font-semibold">{user?.email ?? "N/A"}</span></div>
+              <div>Current leader group: <span className="font-semibold">{debugLeaderGroup}</span></div>
+            </div>
+          </div>
         </div>
         <Link
           to="/employees"

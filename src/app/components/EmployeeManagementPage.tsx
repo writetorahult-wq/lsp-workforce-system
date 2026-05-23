@@ -22,7 +22,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { PageHeader } from "./ui/PageHeader";
 
 export function EmployeeManagementPage() {
-  const { employees, addEmployee, updateEmployee, deleteEmployee, searchEmployees } =
+  const { employees, addEmployee, updateEmployee, deleteEmployee, searchEmployees, reloadEmployees, loadError } =
     useEmployees();
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
@@ -31,6 +31,7 @@ export function EmployeeManagementPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
+  const [assignedLeaderId, setAssignedLeaderId] = useState<number | null>(null);
   const [formData, setFormData] = useState<Partial<Employee>>({});
 
   // Filter employees
@@ -53,12 +54,42 @@ export function EmployeeManagementPage() {
   // Get unique departments
   const departments = Array.from(new Set(employees.map(emp => emp.department)));
 
+  const leaderGroupMap: Record<string, string> = {
+    Maintenance: "maintenance_lead",
+    Vision: "vision_lead",
+    "R&D": "rnd_lead",
+  };
+
+  const getLeaderGroupForDepartment = (department?: string) => {
+    if (!department) return undefined;
+    return leaderGroupMap[department] ?? `${department.toLowerCase().replace(/\s+/g, "_")}_lead`;
+  };
+
+  const getSubteamOptions = (department?: string) => {
+    if (department === "Maintenance" || department === "Vision") {
+      return ["A", "B"];
+    }
+    if (department === "R&D") {
+      return ["A"];
+    }
+    return ["A", "B"];
+  };
+
+  const departmentTeamLeaders = employees.filter(
+    (emp) => emp.role === "team_leader" && emp.department === formData.department
+  );
+
+  const selectedLeader = departmentTeamLeaders.find((emp) => emp.id === assignedLeaderId);
+  const computedLeaderGroup = selectedLeader?.leaderGroup || getLeaderGroupForDepartment(formData.department);
+
   const resetForm = () => {
+    setAssignedLeaderId(null);
     setFormData({
       name: "",
       email: "",
       role: "employee",
       department: "",
+      subteam: "A",
       position: "",
       phoneNumber: "",
       hireDate: new Date().toISOString().split("T")[0],
@@ -76,7 +107,14 @@ export function EmployeeManagementPage() {
 
   const handleAddEmployee = () => {
     if (formData.name && formData.email && formData.department && formData.position) {
-      addEmployee(formData as Omit<Employee, "id">);
+      const newEmployee = {
+        ...formData,
+        team: formData.subteam ?? formData.team,
+        subteam: formData.subteam ?? formData.team,
+        leaderGroup: computedLeaderGroup,
+      } as Omit<Employee, "id">;
+
+      addEmployee(newEmployee);
       setShowAddModal(false);
       resetForm();
     }
@@ -84,7 +122,14 @@ export function EmployeeManagementPage() {
 
   const handleEditEmployee = () => {
     if (selectedEmployee && formData) {
-      updateEmployee(selectedEmployee.id, formData);
+      const updatedEmployee = {
+        ...formData,
+        team: formData.subteam ?? formData.team,
+        subteam: formData.subteam ?? formData.team,
+        leaderGroup: computedLeaderGroup,
+      } as Partial<Employee>;
+
+      updateEmployee(selectedEmployee.id, updatedEmployee);
       setShowEditModal(false);
       setSelectedEmployee(null);
       resetForm();
@@ -93,7 +138,14 @@ export function EmployeeManagementPage() {
 
   const openEditModal = (employee: Employee) => {
     setSelectedEmployee(employee);
-    setFormData(employee);
+    setFormData({
+      ...employee,
+      subteam: employee.subteam || employee.team,
+    });
+    const leaderForEmployee = employees.find(
+      (emp) => emp.role === "team_leader" && emp.leaderGroup === employee.leaderGroup
+    );
+    setAssignedLeaderId(leaderForEmployee?.id ?? null);
     setShowEditModal(true);
   };
 
@@ -141,6 +193,22 @@ export function EmployeeManagementPage() {
       />
 
       {/* Stats */}
+      {loadError && (
+        <div className="mb-4 p-4 rounded-xl bg-red-50 border border-red-200 flex items-center justify-between">
+          <div>
+            <p className="font-semibold text-red-800">Could not load employees</p>
+            <p className="text-sm text-red-600">{loadError}</p>
+          </div>
+          <div>
+            <button
+              onClick={() => void reloadEmployees()}
+              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
         <div className="bg-white rounded-xl border border-gray-200 p-4">
           <div className="flex items-center gap-3">
@@ -245,6 +313,9 @@ export function EmployeeManagementPage() {
                   Department
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
+                  Subteam
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
                   Contact
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
@@ -280,6 +351,11 @@ export function EmployeeManagementPage() {
                     <div className="flex items-center gap-2 text-sm text-gray-700">
                       <Building2 className="w-4 h-4 text-gray-400" />
                       {employee.department}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="text-sm text-gray-700">
+                      {employee.subteam || employee.team || "—"}
                     </div>
                   </td>
                   <td className="px-6 py-4">
@@ -423,15 +499,41 @@ export function EmployeeManagementPage() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Department *
                     </label>
-                    <input
-                      type="text"
+                    <select
                       value={formData.department || ""}
-                      onChange={e =>
-                        setFormData({ ...formData, department: e.target.value })
-                      }
+                      onChange={e => {
+                        const nextDepartment = e.target.value;
+                        setFormData({
+                          ...formData,
+                          department: nextDepartment,
+                          subteam: getSubteamOptions(nextDepartment)[0],
+                        });
+                        setAssignedLeaderId(null);
+                      }}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="Manufacturing"
-                    />
+                    >
+                      <option value="">Select department</option>
+                      <option value="Maintenance">Maintenance</option>
+                      <option value="Vision">Vision</option>
+                      <option value="R&D">R&D</option>
+                      <option value="Manufacturing">Manufacturing</option>
+                      <option value="HR">HR</option>
+                      <option value="Operations">Operations</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Subteam *
+                    </label>
+                    <select
+                      value={formData.subteam || formData.team || "A"}
+                      onChange={e => setFormData({ ...formData, subteam: e.target.value })}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      {getSubteamOptions(formData.department).map((team) => (
+                        <option key={team} value={team}>Team {team}</option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -463,6 +565,24 @@ export function EmployeeManagementPage() {
                       <option value="team_leader">Team Leader</option>
                       <option value="hr_admin">HR Admin</option>
                     </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Team Leader
+                    </label>
+                    <select
+                      value={assignedLeaderId || ""}
+                      onChange={e => setAssignedLeaderId(e.target.value ? parseInt(e.target.value) : null)}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">Auto derive from department</option>
+                      {departmentTeamLeaders.map((leader) => (
+                        <option key={leader.id} value={leader.id}>
+                          {leader.name} ({leader.department})
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-sm text-gray-500 mt-1">Leader group: {computedLeaderGroup || "None"}</p>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -698,14 +818,41 @@ export function EmployeeManagementPage() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Department *
                     </label>
-                    <input
-                      type="text"
+                    <select
                       value={formData.department || ""}
-                      onChange={e =>
-                        setFormData({ ...formData, department: e.target.value })
-                      }
+                      onChange={e => {
+                        const nextDepartment = e.target.value;
+                        setFormData({
+                          ...formData,
+                          department: nextDepartment,
+                          subteam: getSubteamOptions(nextDepartment)[0],
+                        });
+                        setAssignedLeaderId(null);
+                      }}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
+                    >
+                      <option value="">Select department</option>
+                      <option value="Maintenance">Maintenance</option>
+                      <option value="Vision">Vision</option>
+                      <option value="R&D">R&D</option>
+                      <option value="Manufacturing">Manufacturing</option>
+                      <option value="HR">HR</option>
+                      <option value="Operations">Operations</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Subteam *
+                    </label>
+                    <select
+                      value={formData.subteam || formData.team || "A"}
+                      onChange={e => setFormData({ ...formData, subteam: e.target.value })}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      {getSubteamOptions(formData.department).map((team) => (
+                        <option key={team} value={team}>Team {team}</option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -736,6 +883,24 @@ export function EmployeeManagementPage() {
                       <option value="team_leader">Team Leader</option>
                       <option value="hr_admin">HR Admin</option>
                     </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Team Leader
+                    </label>
+                    <select
+                      value={assignedLeaderId || ""}
+                      onChange={e => setAssignedLeaderId(e.target.value ? parseInt(e.target.value) : null)}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">Auto derive from department</option>
+                      {departmentTeamLeaders.map((leader) => (
+                        <option key={leader.id} value={leader.id}>
+                          {leader.name} ({leader.department})
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-sm text-gray-500 mt-1">Leader group: {computedLeaderGroup || "None"}</p>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">

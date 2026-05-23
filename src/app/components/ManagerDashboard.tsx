@@ -17,11 +17,16 @@ export function ManagerDashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { employees } = useEmployees();
+  const currentEmployeeRow = user ? employees.find((u) => u.email === user.email) : undefined;
+  const debugVisibleCount = employees.length;
+  const debugLeaderGroup = currentEmployeeRow?.leaderGroup || currentEmployeeRow?.team || "N/A";
 
   // Calculate team stats from employee data
-  const teamMembers = employees.filter((u) => u.role === "employee" && u.department === user?.department);
+  const teamMembers = user?.role === "team_leader"
+    ? employees.filter((u) => u.role === "employee")
+    : employees.filter((u) => u.role === "employee" && u.department === user?.department);
   const teamStats = [
-    { label: "Team Members", value: teamMembers.length.toString(), change: "In your department", color: "blue", link: "/manager" },
+    { label: "Team Members", value: teamMembers.length.toString(), change: user?.role === "team_leader" ? "In your leader group" : "In your department", color: "blue", link: "/manager" },
     { label: "Present Today", value: Math.floor(teamMembers.length * 0.92).toString(), change: "92% attendance rate", color: "green", link: "/attendance" },
     { label: "Avg Performance", value: "89%", change: "+2% from last month", color: "purple", link: "/manager" },
     { label: "Pending Reviews", value: "3", change: "Due this week", color: "yellow", link: "/timesheet" },
@@ -102,6 +107,14 @@ export function ManagerDashboard() {
         <h1 className="text-3xl font-bold text-gray-900">Team Leader Dashboard</h1>
         <p className="text-gray-600 mt-1">Monitor your team's performance and manage approvals</p>
         <p className="text-sm text-gray-500 mt-1">{user?.department} Department</p>
+        <div className="mt-3 rounded-lg border border-gray-200 bg-slate-50 p-3 text-sm text-slate-700">
+          <div className="font-semibold text-slate-900">Debug</div>
+          <div className="grid grid-cols-1 gap-1 md:grid-cols-3">
+            <div>Visible employees: <span className="font-semibold">{debugVisibleCount}</span></div>
+            <div>Current user email: <span className="font-semibold">{user?.email ?? "N/A"}</span></div>
+            <div>Current leader group: <span className="font-semibold">{debugLeaderGroup}</span></div>
+          </div>
+        </div>
       </div>
 
       {/* Stats Grid */}
