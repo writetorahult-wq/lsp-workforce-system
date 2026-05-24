@@ -431,6 +431,10 @@ const setShiftForEmployee = (
           <Sparkles className="w-5 h-5" />
           Auto Schedule
         </Link>
+        <Link to="/schedule-grid" className="flex items-center gap-2 px-4 py-3 border-2 border-blue-600 text-blue-600 rounded-lg font-semibold hover:bg-blue-50 transition-colors">
+          <FileSpreadsheet className="w-5 h-5" />
+          Grid View
+        </Link>
         <button
           onClick={() => setShowHistory(!showHistory)}
           className={historyButtonClass}

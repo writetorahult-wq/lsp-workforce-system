@@ -9,6 +9,8 @@ app.use(cors());
 app.use(bodyParser.json());
 
 const PORT = process.env.PORT || 4000;
+const { getIntegrationSettings, maskIntegrationSettings, upsertIntegrationSettings, syncAdpFromSettings, getSyncStatus, getSyncLogs, handleAdpWebhook } = require("./adpService");
+const { startAdpSyncScheduler } = require("./adpSyncService");
 
 function ipMatchesPrefixes(ip, prefixes) {
   if (!ip || !prefixes) return false;
@@ -114,6 +116,69 @@ app.post('/api/notify', async (req, res) => {
     return res.status(500).json({ error: 'internal_error' });
   }
 });
+
+app.get('/api/adp/settings', async (req, res) => {
+  try {
+    const settings = await getIntegrationSettings();
+    return res.json({ ok: true, settings: settings ? await maskIntegrationSettings(settings) : null });
+  } catch (error) {
+    console.error('[ADP] get settings failed', error);
+    return res.status(500).json({ ok: false, error: error.message || 'failed_to_load_settings' });
+  }
+});
+
+app.post('/api/adp/settings', async (req, res) => {
+  try {
+    const settings = req.body || {};
+    const savedSettings = await upsertIntegrationSettings(settings);
+    return res.json({ ok: true, settings: savedSettings ? await maskIntegrationSettings(savedSettings) : null });
+  } catch (error) {
+    console.error('[ADP] save settings failed', error);
+    return res.status(500).json({ ok: false, error: error.message || 'failed_to_save_settings' });
+  }
+});
+
+app.post('/api/adp/sync', async (req, res) => {
+  try {
+    const result = await syncAdpFromSettings();
+    return res.json({ ok: true, summary: result.summary, countDifference: result.countDifference });
+  } catch (error) {
+    console.error('[ADP] manual sync failed', error);
+    return res.status(500).json({ ok: false, error: error.message || 'sync_failed' });
+  }
+});
+
+app.get('/api/adp/status', async (req, res) => {
+  try {
+    const status = await getSyncStatus();
+    return res.json({ ok: true, status: status.settings, logs: status.logs });
+  } catch (error) {
+    console.error('[ADP] status fetch failed', error);
+    return res.status(500).json({ ok: false, error: error.message || 'failed_to_fetch_status' });
+  }
+});
+
+app.get('/api/adp/logs', async (req, res) => {
+  try {
+    const logs = await getSyncLogs();
+    return res.json({ ok: true, logs });
+  } catch (error) {
+    console.error('[ADP] logs fetch failed', error);
+    return res.status(500).json({ ok: false, error: error.message || 'failed_to_fetch_logs' });
+  }
+});
+
+app.post('/api/adp/webhook', async (req, res) => {
+  try {
+    const result = await handleAdpWebhook(req.body || {});
+    return res.json({ ok: true, result });
+  } catch (error) {
+    console.error('[ADP] webhook handler failed', error);
+    return res.status(500).json({ ok: false, error: error.message || 'webhook_failed' });
+  }
+});
+
+startAdpSyncScheduler();
 
 app.listen(PORT, () => {
   console.log(`Server listening on ${PORT}`);

@@ -28,19 +28,65 @@ interface Employee {
   team?: string;
 }
 
-export function ScheduleGridView() {
+export function ScheduleGridView({
+  schedules: propSchedules,
+  editable = false,
+  onEdit,
+}: {
+  schedules?: ScheduleEntry[];
+  editable?: boolean;
+  onEdit?: (entry: { employeeId: number; date: string; shift: ShiftType | null }) => void;
+} = {}) {
   const { user } = useAuth();
-  const toast = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedTeam, setSelectedTeam] = useState("all");
   const [viewMode, setViewMode] = useState<"week" | "month">("week");
   const [currentDate, setCurrentDate] = useState(new Date());
 
-  // Get schedule data from localStorage
-  const schedules = useMemo(() => {
+  const toast = useToast();
+
+  // Local schedules state when no prop passed
+  const [localSchedules, setLocalSchedules] = useState<ScheduleEntry[] | null>(null);
+
+  useEffect(() => {
+    if (propSchedules && Array.isArray(propSchedules)) {
+      setLocalSchedules(null);
+      return;
+    }
+
     const stored = localStorage.getItem("employeeSchedules");
-    return stored ? JSON.parse(stored) : [];
-  }, []);
+    setLocalSchedules(stored ? JSON.parse(stored) : []);
+  }, [propSchedules]);
+
+  const schedules = propSchedules ?? localSchedules ?? [];
+
+  const [editingCell, setEditingCell] = useState<{
+    employeeId: number;
+    date: string;
+  } | null>(null);
+  const [editShift, setEditShift] = useState<ShiftType | "clear">("day");
+
+  const saveLocalEdit = (employeeId: number, date: string, shift: ShiftType | null) => {
+    const prev = localSchedules ?? [];
+    const copy = [...prev];
+    const idx = copy.findIndex((r) => r.employeeId === employeeId && r.date === date);
+
+    if (shift === null) {
+      if (idx !== -1) copy.splice(idx, 1);
+    } else {
+      const newEntry: ScheduleEntry = { employeeId, date, shift };
+      if (idx !== -1) copy[idx] = { ...copy[idx], ...newEntry };
+      else copy.push(newEntry);
+    }
+
+    setLocalSchedules(copy);
+    try {
+      localStorage.setItem("employeeSchedules", JSON.stringify(copy));
+    } catch (e) {
+      // ignore
+    }
+    toast.success("Saved", "Schedule updated");
+  };
 
   const { employees } = useEmployees();
 
@@ -386,9 +432,48 @@ export function ScheduleGridView() {
                             key={date.toISOString()}
                             className={`px-3 py-3 text-center font-semibold min-w-[60px] ${getShiftColor(
                               shift
-                            )}`}
+                            )} ${editable ? "cursor-pointer" : ""}`}
+                            onClick={() => {
+                              if (!editable) return;
+                              setEditingCell({ employeeId: emp.id, date: `${date.toLocaleString("default", { month: "long" })} ${date.getDate()}` });
+                              setEditShift(shift ?? "day");
+                            }}
                           >
-                            {getShiftDisplay(shift)}
+                            {editingCell && editingCell.employeeId === emp.id && editingCell.date === `${date.toLocaleString("default", { month: "long" })} ${date.getDate()}` ? (
+                              <div className="flex items-center justify-center gap-2">
+                                <select
+                                  value={editShift}
+                                  onChange={(e) => setEditShift(e.target.value as any)}
+                                  className="px-2 py-1 border rounded"
+                                >
+                                  <option value="day">Day</option>
+                                  <option value="night">Night</option>
+                                  <option value="off">Off</option>
+                                  <option value="vacation">Vacation</option>
+                                  <option value="clear">Clear</option>
+                                </select>
+                                <button
+                                  onClick={(ev) => {
+                                    ev.stopPropagation();
+                                    const shiftVal = editShift === "clear" ? null : (editShift as ShiftType);
+                                    if (onEdit) onEdit({ employeeId: emp.id, date: `${date.toLocaleString("default", { month: "long" })} ${date.getDate()}`, shift: shiftVal });
+                                    else saveLocalEdit(emp.id, `${date.toLocaleString("default", { month: "long" })} ${date.getDate()}`, shiftVal);
+                                    setEditingCell(null);
+                                  }}
+                                  className="px-2 py-1 bg-blue-600 text-white rounded"
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  onClick={(ev) => { ev.stopPropagation(); setEditingCell(null); }}
+                                  className="px-2 py-1 border rounded"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              getShiftDisplay(shift)
+                            )}
                           </td>
                         );
                       })}

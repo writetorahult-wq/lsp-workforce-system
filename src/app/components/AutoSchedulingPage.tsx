@@ -27,6 +27,7 @@ import { useNotifications } from "../contexts/NotificationContext";
 import { useToast } from "../contexts/ToastContext";
 import { useEmployees } from "../contexts/EmployeeContext";
 import { PageHeader } from "./ui/PageHeader";
+import { ScheduleGridView } from "./ScheduleGridView";
 
 type ShiftType = "day" | "night" | "off" | "vacation" | null;
 
@@ -104,6 +105,9 @@ export function AutoSchedulingPage() {
 
   const [generatedSchedule, setGeneratedSchedule] = useState<ScheduleEntry[]>([]);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
+  const [manualEmployeeId, setManualEmployeeId] = useState<number | "">("");
+  const [manualDate, setManualDate] = useState<string>("");
+  const [manualShift, setManualShift] = useState<ShiftType | "clear">("day");
 
   const handleGenerateSchedule = () => {
     const newSchedule: ScheduleEntry[] = [];
@@ -896,60 +900,114 @@ export function AutoSchedulingPage() {
           </div>
 
           <div className="space-y-4">
-            {filteredEmployees.map((employee) => {
-              const employeeSchedule = generatedSchedule.filter(s => s.employeeId === employee.id);
-              if (employeeSchedule.length === 0) return null;
-
-              // Get unique dates from the employee's schedule
-              const dates = [...new Set(employeeSchedule.map(s => s.date))].slice(0, 14); // Show first 14 days
-
-              return (
-                <div key={employee.id} className="border border-gray-200 rounded-lg p-4">
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
-                      <span className="font-semibold text-blue-600">
-                        {employee.name.split(" ").map((n) => n[0]).join("")}
-                      </span>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-gray-900">{employee.name}</p>
-                      <p className="text-sm text-gray-500">{employee.department} - {employee.position}</p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-7 gap-2">
-                    {dates.map((dateStr, idx) => {
-                      const entry = employeeSchedule.find(s => s.date === dateStr);
-                      const display = getShiftDisplay(entry?.shift || null);
-                      const Icon = display?.icon;
-
-                      return (
-                        <div key={idx} className="text-center">
-                          <div className="text-xs text-gray-500 mb-1 truncate">{dateStr}</div>
-                          {display ? (
-                            <div
-                              className={`${display.color} text-white rounded-lg p-2 flex flex-col items-center justify-center h-16`}
-                            >
-                              {Icon && <Icon className="w-4 h-4" />}
-                              <span className="text-xs mt-1">{display.label}</span>
-                            </div>
-                          ) : (
-                            <div className="border-2 border-dashed border-gray-200 rounded-lg p-2 h-16 flex items-center justify-center">
-                              <span className="text-xs text-gray-400">-</span>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-            {generatedSchedule.length === 0 && (
-              <div className="text-center py-12 text-gray-500">
-                No schedule generated yet. Click "Generate Schedule" to create one.
+            <div className="bg-gray-50 rounded-lg p-4 border border-gray-200 flex items-end gap-3 flex-wrap">
+              <div>
+                <label className="block text-sm text-gray-700 mb-1">Employee</label>
+                <select
+                  value={manualEmployeeId}
+                  onChange={(e) => setManualEmployeeId(e.target.value === "" ? "" : Number(e.target.value))}
+                  className="px-3 py-2 border border-gray-300 rounded-lg w-56"
+                >
+                  <option value="">Select employee</option>
+                  {schedulingEmployees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>{emp.name}</option>
+                  ))}
+                </select>
               </div>
-            )}
+
+              <div>
+                <label className="block text-sm text-gray-700 mb-1">Date</label>
+                <select
+                  value={manualDate}
+                  onChange={(e) => setManualDate(e.target.value)}
+                  className="px-3 py-2 border border-gray-300 rounded-lg w-44"
+                >
+                  <option value="">Select date</option>
+                  {[...new Set(generatedSchedule.map(s => s.date))].map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm text-gray-700 mb-1">Shift</label>
+                <select
+                  value={manualShift}
+                  onChange={(e) => setManualShift(e.target.value as any)}
+                  className="px-3 py-2 border border-gray-300 rounded-lg w-44"
+                >
+                  <option value="day">Day</option>
+                  <option value="night">Night</option>
+                  <option value="off">Off</option>
+                  <option value="vacation">Vacation</option>
+                  <option value="clear">Clear Assignment</option>
+                </select>
+              </div>
+
+              <div className="ml-auto flex gap-2">
+                <button
+                  onClick={() => {
+                    if (!manualEmployeeId || !manualDate) {
+                      toast.warning("Select Employee & Date", "Please pick both an employee and a date to edit.");
+                      return;
+                    }
+
+                    setGeneratedSchedule((prev) => {
+                      const copy = [...prev];
+                      const idx = copy.findIndex((r) => r.employeeId === Number(manualEmployeeId) && r.date === manualDate);
+
+                      if (manualShift === "clear") {
+                        if (idx !== -1) copy.splice(idx, 1);
+                        toast.success("Cleared", "Assignment removed from generated schedule.");
+                        return copy;
+                      }
+
+                      const newEntry: ScheduleEntry = { employeeId: Number(manualEmployeeId), date: manualDate, shift: manualShift as ShiftType };
+
+                      if (idx !== -1) {
+                        copy[idx] = { ...copy[idx], ...newEntry };
+                      } else {
+                        copy.push(newEntry);
+                      }
+
+                      toast.success("Manual Edit Applied", "Schedule updated for selected employee/date.");
+                      return copy;
+                    });
+                  }}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                >
+                  Apply Edit
+                </button>
+
+                <button
+                  onClick={() => { setManualEmployeeId(""); setManualDate(""); setManualShift("day"); }}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+
+            <ScheduleGridView
+              schedules={generatedSchedule}
+              editable
+              onEdit={({ employeeId, date, shift }) => {
+                setGeneratedSchedule((prev) => {
+                  const copy = [...prev];
+                  const idx = copy.findIndex((r) => r.employeeId === employeeId && r.date === date);
+
+                  if (shift === null) {
+                    if (idx !== -1) copy.splice(idx, 1);
+                  } else {
+                    const newEntry: ScheduleEntry = { employeeId, date, shift };
+                    if (idx !== -1) copy[idx] = { ...copy[idx], ...newEntry };
+                    else copy.push(newEntry);
+                  }
+
+                  return copy;
+                });
+              }}
+            />
           </div>
         </div>
       )}

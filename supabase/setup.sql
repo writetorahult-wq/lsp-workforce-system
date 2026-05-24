@@ -17,7 +17,55 @@ create table if not exists employees (
   sick_leave_balance integer default 0,
   address text,
   emergency_contact jsonb,
+  adp_employee_id text,
+  adp_payroll_status text,
+  adp_shift_info text,
+  adp_location text,
+  work_hours integer,
+  overtime_hours integer,
+  attendance_summary text,
   created_at timestamptz not null default now()
+);
+
+create table if not exists adp_integrations (
+  id serial primary key,
+  client_id text,
+  client_secret text,
+  api_base_url text,
+  webhook_url text,
+  sync_frequency_minutes integer default 15,
+  is_connected boolean default false,
+  last_sync_at timestamptz,
+  last_sync_status text,
+  payroll_sync_status text,
+  employee_count_difference integer,
+  error_message text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists adp_sync_logs (
+  id serial primary key,
+  run_at timestamptz not null default now(),
+  status text not null,
+  completed_at timestamptz,
+  synced_employee_count integer default 0,
+  created_employee_count integer default 0,
+  updated_employee_count integer default 0,
+  failed_count integer default 0,
+  error_message text,
+  details jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists adp_employee_mapping (
+  id serial primary key,
+  adp_employee_id text not null unique,
+  employee_id integer not null references employees(id) on delete cascade,
+  source_data jsonb,
+  payroll_status text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 create table if not exists schedules (

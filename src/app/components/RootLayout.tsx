@@ -13,12 +13,15 @@ import {
   Sparkles,
   TestTube,
   UserPlus,
+  Building,
+  FileSpreadsheet,
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { usePTO } from "../contexts/PTOContext";
 import { NotificationCenter } from "./NotificationCenter";
 import { NotificationPopup } from "./NotificationPopup";
+import { BulletinPanel } from "./BulletinPanel";
 
 export function RootLayout() {
   const location = useLocation();
@@ -74,6 +77,12 @@ export function RootLayout() {
       roles: ["team_leader"]
     },
     {
+      name: "Timesheet Monitor",
+      href: "/timesheet-monitor",
+      icon: FileSpreadsheet,
+      roles: ["team_leader", "hr_admin"],
+    },
+    {
       name: "All Schedules",
       href: "/scheduling",
       icon: Calendar,
@@ -109,6 +118,18 @@ export function RootLayout() {
       icon: DollarSign,
       roles: ["hr_admin"]
     },
+    {
+      name: "ADP Integration",
+      href: "/adp-settings",
+      icon: Building,
+      roles: ["hr_admin"]
+    },
+      {
+        name: "Bulletins",
+        href: "/bulletins",
+        icon: Users,
+        roles: ["employee", "team_leader", "hr_admin"],
+      },
     {
       name: "HR Admin",
       href: "/hr-admin",
@@ -277,7 +298,10 @@ export function RootLayout() {
       {/* Main content */}
       <main className="lg:pl-64 pt-20 lg:pt-0">
         <div className="mx-auto max-w-screen-2xl px-4 py-8 sm:px-6 lg:px-8">
-          <Outlet />
+          <div className="space-y-6">
+            <BulletinPanel />
+            <Outlet />
+          </div>
         </div>
       </main>
     </div>

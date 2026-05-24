@@ -11,6 +11,8 @@ import { TimesheetManagement } from "./components/TimesheetManagement";
 import { AttendanceDashboard } from "./components/AttendanceDashboard";
 import { PayrollDashboard } from "./components/PayrollDashboard";
 import { HRAdminDashboard } from "./components/HRAdminDashboard";
+import { ADPIntegrationSettingsPage } from "./components/ADPIntegrationSettingsPage";
+import { BulletinPage } from "./components/BulletinPage";
 import { ManagerDashboard } from "./components/ManagerDashboard";
 import { EmployeeManagementPage } from "./components/EmployeeManagementPage";
 import { NotFound } from "./components/NotFound";
@@ -20,6 +22,7 @@ import { InteractionTestPage } from "./components/InteractionTestPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { useAuth } from "./contexts/AuthContext";
 import type { UserRole } from "./contexts/AuthContext";
+import { TimesheetMonitor } from "./components/TimesheetMonitor";
 
 function LoginRoute() {
   const { user } = useAuth();
@@ -61,6 +64,18 @@ function ProtectedManager() {
 
 function ProtectedEmployeeManagement() {
   return <ProtectedRoute element={EmployeeManagementPage} allowedRoles={["hr_admin"]} />;
+}
+
+function ProtectedTimesheetMonitor() {
+  return <ProtectedRoute element={TimesheetMonitor} allowedRoles={["team_leader", "hr_admin"]} />;
+}
+
+function ProtectedAdpSettings() {
+  return <ProtectedRoute element={ADPIntegrationSettingsPage} allowedRoles={["hr_admin"]} />;
+}
+
+function ProtectedBulletins() {
+  return <ProtectedRoute element={BulletinPage} allowedRoles={["employee", "team_leader", "hr_admin"]} />;
 }
 
 function ProtectedSignup() {
@@ -139,6 +154,10 @@ export const router = createBrowserRouter([
         Component: ProtectedPayroll,
       },
       {
+        path: "timesheet-monitor",
+        Component: ProtectedTimesheetMonitor,
+      },
+      {
         path: "hr-admin",
         Component: ProtectedHRAdmin,
       },
@@ -149,6 +168,14 @@ export const router = createBrowserRouter([
       {
         path: "employees",
         Component: ProtectedEmployeeManagement,
+      },
+      {
+        path: "adp-settings",
+        Component: ProtectedAdpSettings,
+      },
+      {
+        path: "bulletins",
+        Component: ProtectedBulletins,
       },
       {
         path: "signup",

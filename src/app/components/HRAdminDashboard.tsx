@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Users,
@@ -19,17 +19,39 @@ import {
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { useAuth } from "../contexts/AuthContext";
 import { useEmployees } from "../contexts/EmployeeContext";
+import { fetchAdpStatus, triggerAdpSync } from "../lib/adpApi";
 import { QuickActionsPanel } from "./QuickActionsPanel";
 
 export function HRAdminDashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
+  const [adpStatus, setAdpStatus] = useState<any>(null);
+  const [adpLoading, setAdpLoading] = useState(false);
+  const [manualSyncLoading, setManualSyncLoading] = useState(false);
 
   const { employees } = useEmployees();
   const currentEmployeeRow = user ? employees.find((u) => u.email === user.email) : undefined;
   const debugVisibleCount = employees.length;
   const debugLeaderGroup = currentEmployeeRow?.leaderGroup || currentEmployeeRow?.team || "N/A";
+  
+  useEffect(() => {
+    async function loadAdpStatus() {
+      setAdpLoading(true);
+      try {
+        const response = await fetchAdpStatus();
+        if (response.ok && response.status) {
+          setAdpStatus(response.status);
+        }
+      } catch (error) {
+        console.warn("[ADP] Failed to load ADP status", error);
+      } finally {
+        setAdpLoading(false);
+      }
+    }
+
+    void loadAdpStatus();
+  }, []);
 
   const stats = useMemo(() => {
     const totalEmployees = employees.length;
@@ -44,6 +66,21 @@ export function HRAdminDashboard() {
       { label: "Departments", value: departments.toString(), change: "Organizational units", color: "orange", link: "/hr-admin" },
     ];
   }, [employees]);
+
+  const handleManualAdpSync = async () => {
+    setManualSyncLoading(true);
+    try {
+      await triggerAdpSync();
+      const response = await fetchAdpStatus();
+      if (response.ok && response.status) {
+        setAdpStatus(response.status);
+      }
+    } catch (error) {
+      console.warn("[ADP] Manual ADP sync request failed", error);
+    } finally {
+      setManualSyncLoading(false);
+    }
+  };
 
   // Use employees data for employee list view
   const employeeRows = useMemo(() => {
@@ -170,6 +207,55 @@ export function HRAdminDashboard() {
             </Link>
           );
         })}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <p className="text-sm text-gray-500">ADP Connection</p>
+              <h3 className="text-xl font-semibold text-gray-900">
+                {adpLoading ? "Checking..." : adpStatus?.isConnected ? "Connected" : "Disconnected"}
+              </h3>
+            </div>
+            <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${adpStatus?.isConnected ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+              {adpStatus?.syncFrequency ?? "15"} min
+            </span>
+          </div>
+          <div className="space-y-3 text-sm text-gray-600">
+            <div className="flex items-center justify-between">
+              <span>Last sync</span>
+              <span className="font-medium text-gray-900">{adpStatus?.lastSyncAt ? new Date(adpStatus.lastSyncAt).toLocaleString() : "Never"}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Last status</span>
+              <span className="font-medium text-gray-900">{adpStatus?.lastSyncStatus || "Pending"}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Payroll sync</span>
+              <span className="font-medium text-gray-900">{adpStatus?.payrollSyncStatus || "Unknown"}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Employee diff</span>
+              <span className="font-medium text-gray-900">{adpStatus?.employeeCountDifference ?? 0}</span>
+            </div>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button
+              onClick={handleManualAdpSync}
+              className="rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300"
+              disabled={manualSyncLoading}
+            >
+              {manualSyncLoading ? "Syncing..." : "Run ADP Sync"}
+            </button>
+            <Link
+              to="/adp-settings"
+              className="rounded-lg border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+            >
+              ADP Settings
+            </Link>
+          </div>
+        </div>
       </div>
 
       {/* HR-Specific Metrics */}

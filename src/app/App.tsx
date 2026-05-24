@@ -8,6 +8,7 @@ import { NotificationProvider } from "./contexts/NotificationContext";
 import { EmployeeProvider } from "./contexts/EmployeeContext";
 import { TimesheetProvider } from "./contexts/TimesheetContext";
 import { ToastProvider } from "./contexts/ToastContext";
+import { BulletinProvider } from "./contexts/BulletinContext";
 
 export default function App() {
   return (
@@ -18,7 +19,9 @@ export default function App() {
             <PreferredScheduleProvider>
               <EmployeeProvider>
                 <TimesheetProvider>
-                  <RouterProvider router={router} />
+                  <BulletinProvider>
+                    <RouterProvider router={router} />
+                  </BulletinProvider>
                 </TimesheetProvider>
               </EmployeeProvider>
             </PreferredScheduleProvider>

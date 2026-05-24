@@ -266,11 +266,7 @@ export function LoginPage() {
             <span className="h-8 w-8 rounded-full bg-slate-200 flex items-center justify-center">L</span>
             <span>Manufacturing Workforce Management - Chicago Plant</span>
           </div>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400">
-            <span>Day Shift: 8AM-8PM</span>
-            <span>•</span>
-            <span>Night Shift: 8PM-8AM</span>
-          </div>
+          <p className="mt-4 text-xs text-slate-400">Built and Maintained by GROHIGH TECHNOLOGIES AND SERVICES PRIVATE LIMITED</p>
           <p className="mt-4">© 2026 LSP USA LLC. All rights reserved.</p>
         </div>
       </div>
