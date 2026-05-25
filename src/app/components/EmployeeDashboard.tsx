@@ -1,14 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
   Calendar,
   Clock,
-  DollarSign,
   CheckCircle,
   AlertCircle,
-  TrendingUp,
   Bell,
-  CalendarDays,
   Sun,
   Moon,
   Play,
@@ -19,90 +16,114 @@ import {
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useCompanyNetwork } from "../hooks/useCompanyNetwork";
-import { QuickActionsPanel } from "./QuickActionsPanel";
+import { useTimesheets } from "../contexts/TimesheetContext";
 import { useToast } from "../contexts/ToastContext";
+import { QuickActionsPanel } from "./QuickActionsPanel";
 
 export function EmployeeDashboard() {
   const { user } = useAuth();
   const { isOnCompanyNetwork, networkInfo, isChecking } = useCompanyNetwork();
+  const requireCompanyNetwork = import.meta.env.VITE_REQUIRE_COMPANY_NETWORK_FOR_CLOCKIN === "true";
+  const allowRemoteClockIn = !requireCompanyNetwork;
+  const { timesheets, clockIn, clockOut, getOpenEntry, fetchTimesheets } = useTimesheets();
   const toast = useToast();
   const [isClockedIn, setIsClockedIn] = useState(false);
+  const [now, setNow] = useState(Date.now());
   const currentShift = "day"; // day or night
 
-  const handleClockAction = () => {
-    if (!isOnCompanyNetwork) {
-      toast.error("Network Required", "You must be on the company network to clock in/out");
+  const userTimesheets = useMemo(
+    () => (user ? timesheets.filter((t) => t.employeeId === user.id) : []),
+    [timesheets, user]
+  );
+
+  const openEntry = user ? getOpenEntry(user.id) : undefined;
+  const elapsedTime = openEntry
+    ? `${Math.floor((now - new Date(openEntry.clockIn).getTime()) / 3600000)}:${Math.floor(((now - new Date(openEntry.clockIn).getTime()) % 3600000) / 60000)
+        .toString()
+        .padStart(2, "0")}`
+    : "0:00";
+
+  const currentTimeFormatted = useMemo(
+    () => new Date(now).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+    [now]
+  );
+
+  const hoursThisWeek = useMemo(() => {
+    if (!user) return 0;
+    const nowDate = new Date();
+    const offset = (nowDate.getDay() + 6) % 7;
+    const weekStart = new Date(nowDate);
+    weekStart.setDate(nowDate.getDate() - offset);
+    weekStart.setHours(0, 0, 0, 0);
+
+    return userTimesheets.reduce((sum, entry) => {
+      const entryDate = new Date(entry.clockIn);
+      if (entryDate >= weekStart && entryDate <= new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000 - 1)) {
+        return sum + (entry.durationMinutes ?? 0) / 60;
+      }
+      return sum;
+    }, 0);
+  }, [user, userTimesheets]);
+
+  useEffect(() => {
+    if (!user) {
+      setIsClockedIn(false);
+      return;
+    }
+    const open = getOpenEntry(user.id);
+    setIsClockedIn(!!open);
+  }, [user, timesheets, getOpenEntry]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const handleClockAction = async () => {
+    if (!user) {
+      toast.error("Authentication Required", "Please sign in to clock in/out.");
       return;
     }
 
-    const newState = !isClockedIn;
-    setIsClockedIn(newState);
+    if (!allowRemoteClockIn && !isOnCompanyNetwork) {
+      toast.error("Network Required", "You must be on the company network to clock in/out.");
+      return;
+    }
 
-    if (newState) {
-      toast.success("Clocked In", "Your shift has started. Have a productive day!");
-    } else {
-      toast.success("Clocked Out", "Your shift has ended. Great work today!");
+    try {
+      if (isClockedIn) {
+        await clockOut(user.id);
+        setIsClockedIn(false);
+        toast.success("Clocked Out", "Your shift has ended. Great work today!");
+      } else {
+        await clockIn(user.id);
+        setIsClockedIn(true);
+        toast.success("Clocked In", "Your shift has started. Have a productive day!");
+      }
+      await fetchTimesheets(user.id);
+    } catch (error) {
+      console.error("Dashboard clock action failed:", error);
+      toast.error("Clock Error", "Unable to change your clock status. Please try again.");
     }
   };
-  const stats = [
-    {
-      label: "PTO Balance",
-      value: "12.5 days",
-      change: "+2.5 this month",
-      icon: Calendar,
-      color: "blue",
-      link: "/pto",
-    },
+  const summaryCards = [
     {
       label: "Hours This Week",
-      value: "38.5 hrs",
-      change: "1.5 hrs remaining",
+      value: `${hoursThisWeek.toFixed(1)} hrs`,
+      note: "Based on your timesheet entries",
       icon: Clock,
       color: "green",
       link: "/timesheet",
     },
     {
-      label: "Attendance",
-      value: "98.5%",
-      change: "Excellent",
+      label: "Clock Status",
+      value: isClockedIn ? "Clocked In" : "Clocked Out",
+      note: isClockedIn ? "Shift in progress" : "No active shift",
       icon: CheckCircle,
-      color: "teal",
-      link: "/",
-    },
-    {
-      label: "Current Shift",
-      value: currentShift === "day" ? "Day" : "Night",
-      change: currentShift === "day" ? "8AM - 8PM" : "8PM - 8AM",
-      icon: currentShift === "day" ? Sun : Moon,
-      color: "purple",
-      link: "/scheduling",
+      color: "blue",
+      link: "/timesheet",
     },
   ];
-
-  const notifications = [
-    {
-      id: 1,
-      type: "success",
-      title: "PTO Request Approved",
-      message: "Your PTO request for May 20-22 has been approved",
-      time: "2 hours ago",
-    },
-    {
-      id: 2,
-      type: "warning",
-      title: "Timesheet Pending",
-      message: "Please submit your timesheet for last week",
-      time: "1 day ago",
-    },
-    {
-      id: 3,
-      type: "info",
-      title: "Payroll Processed",
-      message: "Your payroll for April has been processed",
-      time: "2 days ago",
-    },
-  ];
-
 
   return (
     <div className="space-y-6">
@@ -127,6 +148,8 @@ export function EmployeeDashboard() {
               ? "bg-yellow-500/20 border-yellow-400/30"
               : isOnCompanyNetwork
               ? "bg-green-500/20 border-green-400/30"
+              : allowRemoteClockIn
+              ? "bg-yellow-50 border-yellow-200"
               : "bg-red-500/20 border-red-400/30"
           }`}>
             <div className="flex items-center gap-2">
@@ -143,6 +166,14 @@ export function EmployeeDashboard() {
                     <p className="text-xs opacity-90 mt-0.5">Clock in/out enabled</p>
                   </div>
                   <Shield className="w-4 h-4" />
+                </>
+              ) : allowRemoteClockIn ? (
+                <>
+                  <WifiOff className="w-4 h-4" />
+                  <div className="flex-1">
+                    <span className="text-sm font-medium">Remote clock in/out enabled</span>
+                    <p className="text-xs opacity-90 mt-0.5">Network status is informational only.</p>
+                  </div>
                 </>
               ) : (
                 <>
@@ -163,14 +194,14 @@ export function EmployeeDashboard() {
                 {isClockedIn ? "You are currently clocked in" : "Ready to start your shift?"}
               </p>
               {isClockedIn && (
-                <p className="text-blue-100 mt-2 font-semibold">Time elapsed: 3h 24m</p>
+                <p className="text-blue-100 mt-2 font-semibold">Time elapsed: {elapsedTime}</p>
               )}
             </div>
             <button
               onClick={handleClockAction}
-              disabled={!isOnCompanyNetwork || isChecking}
+              disabled={(!allowRemoteClockIn && !isOnCompanyNetwork) || isChecking}
               className={`flex items-center gap-3 px-6 py-4 rounded-xl font-semibold transition-all shadow-lg ${
-                !isOnCompanyNetwork || isChecking
+                (!allowRemoteClockIn && !isOnCompanyNetwork) || isChecking
                   ? "bg-gray-400 cursor-not-allowed opacity-60"
                   : isClockedIn
                   ? "bg-red-500 hover:bg-red-600"
@@ -192,14 +223,18 @@ export function EmployeeDashboard() {
           </div>
           <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4 border border-white/20">
             <p className="text-sm text-blue-100 mb-1">Current Time</p>
-            <p className="text-2xl font-bold">2:30 PM</p>
+            <p className="text-2xl font-bold">{currentTimeFormatted}</p>
           </div>
 
           {!isOnCompanyNetwork && !isChecking && (
-            <div className="mt-4 bg-red-500/20 border border-red-400/30 rounded-lg p-3">
-              <p className="text-sm font-medium">⚠️ Clock In/Out Restricted</p>
+            <div className={`mt-4 rounded-lg p-3 ${requireCompanyNetwork ? 'bg-red-500/20 border border-red-400/30' : 'bg-yellow-50 border border-yellow-200'}`}>
+              <p className="text-sm font-medium">
+                {requireCompanyNetwork ? '⚠️ Clock In/Out Restricted' : '⚠️ Remote Clock In/Out Enabled'}
+              </p>
               <p className="text-xs opacity-90 mt-1">
-                You must be connected to the LSP Chicago Plant network or company WiFi to clock in/out.
+                {requireCompanyNetwork
+                  ? 'You must be connected to the LSP Chicago Plant network or company WiFi to clock in/out.'
+                  : 'Remote clock in/out is enabled. Network status is informational only.'}
               </p>
             </div>
           )}
@@ -244,21 +279,19 @@ export function EmployeeDashboard() {
         </div>
       </div>
 
-      {/* Stats Grid */}
+      {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
+        {summaryCards.map((card) => {
+          const Icon = card.icon;
           const colorClasses = {
             blue: "bg-blue-50 text-blue-600",
             green: "bg-green-50 text-green-600",
-            purple: "bg-purple-50 text-purple-600",
-            teal: "bg-teal-50 text-teal-600",
-          }[stat.color];
+          }[card.color];
 
           return (
             <Link
-              key={stat.label}
-              to={stat.link}
+              key={card.label}
+              to={card.link}
               className="bg-white rounded-xl p-6 border border-gray-200 hover:shadow-xl transition-all duration-300 hover:border-blue-300 hover:scale-105 cursor-pointer group"
             >
               <div className="flex items-start justify-between mb-4">
@@ -266,50 +299,14 @@ export function EmployeeDashboard() {
                   <Icon className="w-6 h-6" />
                 </div>
               </div>
-              <h3 className="text-2xl font-bold text-gray-900">{stat.value}</h3>
-              <p className="text-sm text-gray-600 mt-1">{stat.label}</p>
-              <p className="text-xs text-gray-500 mt-2">{stat.change}</p>
+              <h3 className="text-2xl font-bold text-gray-900">{card.value}</h3>
+              <p className="text-sm text-gray-600 mt-1">{card.label}</p>
+              <p className="text-xs text-gray-500 mt-2">{card.note}</p>
             </Link>
           );
         })}
       </div>
 
-      {/* Notifications - Full Width */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-        <div className="p-6 border-b border-gray-200 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Bell className="w-5 h-5 text-gray-600" />
-            <h2 className="text-xl font-bold text-gray-900">Notifications</h2>
-          </div>
-          <span className="text-sm text-blue-600 font-medium cursor-pointer hover:text-blue-700">
-            View All
-          </span>
-        </div>
-        <div className="divide-y divide-gray-200">
-          {notifications.map((notif) => (
-            <div key={notif.id} className="p-6 hover:bg-gray-50 transition-colors">
-              <div className="flex gap-4">
-                <div
-                  className={`mt-1 w-2 h-2 rounded-full ${
-                    notif.type === "success"
-                      ? "bg-green-500"
-                      : notif.type === "warning"
-                      ? "bg-yellow-500"
-                      : "bg-blue-500"
-                  }`}
-                />
-                <div className="flex-1">
-                  <h3 className="font-semibold text-gray-900">{notif.title}</h3>
-                  <p className="text-sm text-gray-600 mt-1">{notif.message}</p>
-                  <p className="text-xs text-gray-400 mt-2">{notif.time}</p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Quick Actions */}
       <QuickActionsPanel />
     </div>
   );

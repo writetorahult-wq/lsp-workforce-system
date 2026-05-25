@@ -172,13 +172,22 @@ export function HRAdminDashboard() {
             </div>
           </div>
         </div>
-        <Link
-          to="/employees"
-          className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/30"
-        >
-          <UserPlus className="w-5 h-5" />
-          Add Employee
-        </Link>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <Link
+            to="/employees"
+            className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/30"
+          >
+            <UserPlus className="w-5 h-5" />
+            Add Employee
+          </Link>
+          <Link
+            to="/timesheet-monitor"
+            className="flex items-center gap-2 px-6 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors shadow-lg shadow-green-600/30"
+          >
+            <Clock className="w-5 h-5" />
+            View Timesheet Monitor
+          </Link>
+        </div>
       </div>
 
       {/* Stats Grid */}

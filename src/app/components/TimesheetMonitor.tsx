@@ -16,6 +16,7 @@ export const TimesheetMonitor: React.FC = () => {
   const toast = useToast();
 
   const [monthOffset, setMonthOffset] = useState(0); // 0 = current month
+  const [viewMode, setViewMode] = useState<'daily' | 'weekly' | 'monthly'>('daily');
 
   const viewMonth = useMemo(() => {
     const d = new Date();
@@ -110,41 +111,104 @@ export const TimesheetMonitor: React.FC = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold flex items-center gap-3"><FileText className="w-6 h-6"/> Timesheet Monitor</h1>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
           <button onClick={() => setMonthOffset(m => m-1)} className="px-3 py-2 border rounded"><ChevronLeft/></button>
           <div className="px-4 py-2 bg-gray-50 rounded">{viewMonth.toLocaleString('default', { month: 'long', year: 'numeric' })}</div>
           <button onClick={() => setMonthOffset(m => m+1)} className="px-3 py-2 border rounded"><ChevronRight/></button>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button onClick={() => setViewMode('daily')} className={`px-3 py-2 rounded ${viewMode === 'daily' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>Daily</button>
+          <button onClick={() => setViewMode('weekly')} className={`px-3 py-2 rounded ${viewMode === 'weekly' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>Weekly</button>
+          <button onClick={() => setViewMode('monthly')} className={`px-3 py-2 rounded ${viewMode === 'monthly' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>Monthly</button>
           <button onClick={handleExport} className="px-4 py-2 bg-green-600 text-white rounded flex items-center gap-2"><Download/> Export CSV</button>
         </div>
       </div>
+    </div>
 
       <div className="bg-white rounded-lg border overflow-auto">
-        <table className="w-full text-sm border-collapse">
-          <thead className="bg-gray-50 sticky top-0">
-            <tr>
-              <th className="px-4 py-2 sticky left-0 bg-gray-50">#</th>
-              <th className="px-4 py-2 sticky left-12 bg-gray-50">Name</th>
-              {dateArray.map(d => (
-                <th key={d.toISOString()} className="px-2 py-2 text-center min-w-[48px]">{d.getDate()}</th>
-              ))}
-              <th className="px-4 py-2 text-center">Overtime (hrs)</th>
-              <th className="px-4 py-2 text-center">Working Days</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, idx) => (
-              <tr key={r.employee.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                <td className="px-4 py-2">{idx+1}</td>
-                <td className="px-4 py-2">{r.employee.name}</td>
-                {r.dayTotals.map((m, i) => (
-                  <td key={i} className="px-2 py-2 text-center">{m>0 ? minutesToHoursMinutes(m) : '-'}</td>
+        {viewMode === 'daily' && (
+          <table className="w-full text-sm border-collapse">
+            <thead className="bg-gray-50 sticky top-0">
+              <tr>
+                <th className="px-4 py-2 sticky left-0 bg-gray-50">#</th>
+                <th className="px-4 py-2 sticky left-12 bg-gray-50">Name</th>
+                {dateArray.map(d => (
+                  <th key={d.toISOString()} className="px-2 py-2 text-center min-w-[48px]">{d.getDate()}</th>
                 ))}
-                <td className="px-4 py-2 text-center font-semibold">{(r.overtimeMinutes/60).toFixed(2)}</td>
-                <td className="px-4 py-2 text-center font-semibold">{r.workingDays}</td>
+                <th className="px-4 py-2 text-center">Overtime (hrs)</th>
+                <th className="px-4 py-2 text-center">Working Days</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((r, idx) => (
+                <tr key={r.employee.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                  <td className="px-4 py-2">{idx+1}</td>
+                  <td className="px-4 py-2">{r.employee.name}</td>
+                  {r.dayTotals.map((m, i) => (
+                    <td key={i} className="px-2 py-2 text-center">{m>0 ? minutesToHoursMinutes(m) : '-'}</td>
+                  ))}
+                  <td className="px-4 py-2 text-center font-semibold">{(r.overtimeMinutes/60).toFixed(2)}</td>
+                  <td className="px-4 py-2 text-center font-semibold">{r.workingDays}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {viewMode === 'weekly' && (
+          <table className="w-full text-sm border-collapse">
+            <thead className="bg-gray-50 sticky top-0">
+              <tr>
+                <th className="px-4 py-2">#</th>
+                <th className="px-4 py-2">Name</th>
+                {rows[0]?.weeklySums.map((_, idx) => (
+                  <th key={idx} className="px-4 py-2 text-center">Week {idx + 1}</th>
+                ))}
+                <th className="px-4 py-2 text-center">Monthly Total</th>
+                <th className="px-4 py-2 text-center">Overtime (hrs)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, idx) => (
+                <tr key={r.employee.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                  <td className="px-4 py-2">{idx+1}</td>
+                  <td className="px-4 py-2">{r.employee.name}</td>
+                  {r.weeklySums.map((minutes, j) => (
+                    <td key={j} className="px-4 py-2 text-center">{minutesToHoursMinutes(minutes)}</td>
+                  ))}
+                  <td className="px-4 py-2 text-center font-semibold">{minutesToHoursMinutes(r.totalMinutes)}</td>
+                  <td className="px-4 py-2 text-center font-semibold">{(r.overtimeMinutes/60).toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {viewMode === 'monthly' && (
+          <table className="w-full text-sm border-collapse">
+            <thead className="bg-gray-50 sticky top-0">
+              <tr>
+                <th className="px-4 py-2">#</th>
+                <th className="px-4 py-2">Name</th>
+                <th className="px-4 py-2 text-center">Total Hours</th>
+                <th className="px-4 py-2 text-center">Overtime (hrs)</th>
+                <th className="px-4 py-2 text-center">Working Days</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, idx) => (
+                <tr key={r.employee.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                  <td className="px-4 py-2">{idx+1}</td>
+                  <td className="px-4 py-2">{r.employee.name}</td>
+                  <td className="px-4 py-2 text-center font-semibold">{minutesToHoursMinutes(r.totalMinutes)}</td>
+                  <td className="px-4 py-2 text-center font-semibold">{(r.overtimeMinutes/60).toFixed(2)}</td>
+                  <td className="px-4 py-2 text-center font-semibold">{r.workingDays}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );

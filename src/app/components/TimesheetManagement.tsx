@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Clock, Play, Square, CheckCircle, AlertCircle, Edit2, Save, Send, FileSpreadsheet, Wifi, WifiOff } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useTimesheets } from "../contexts/TimesheetContext";
@@ -11,11 +11,14 @@ export function TimesheetManagement() {
   const [editableHours, setEditableHours] = useState<{ [key: string]: number }>({});
   const [showExportModal, setShowExportModal] = useState(false);
   const [currentWeek, setCurrentWeek] = useState<any[]>([]);
+  const [now, setNow] = useState(Date.now());
   const [isClockingInOut, setIsClockingInOut] = useState(false);
   const [clockInOutMessage, setClockInOutMessage] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null);
 
   // Network connectivity check
   const { isOnCompanyNetwork, networkInfo, isChecking: networkChecking, ipAddress, ssid } = useCompanyNetwork();
+  const requireCompanyNetwork = import.meta.env.VITE_REQUIRE_COMPANY_NETWORK_FOR_CLOCKIN === "true";
+  const allowRemoteClockIn = !requireCompanyNetwork;
 
   const handleEditHours = (date: string, newHours: number) => {
     setEditableHours({ ...editableHours, [date]: newHours });
@@ -42,9 +45,18 @@ export function TimesheetManagement() {
   const hasApprovedTimesheets = approvedTimesheets.length > 0;
 
   const handleClockInOut = async () => {
-    if (!user || !isOnCompanyNetwork) {
+    if (!user) {
       setClockInOutMessage({
-        text: `Cannot clock ${isClockedIn ? 'out' : 'in'}: ${!isOnCompanyNetwork ? 'Not connected to company network (People-ESS)' : 'User not authenticated'}`,
+        text: `Cannot clock ${isClockedIn ? 'out' : 'in'}: User not authenticated`,
+        type: 'error'
+      });
+      setTimeout(() => setClockInOutMessage(null), 4000);
+      return;
+    }
+
+    if (!allowRemoteClockIn && !isOnCompanyNetwork) {
+      setClockInOutMessage({
+        text: `Cannot clock ${isClockedIn ? 'out' : 'in'}: Not connected to company network (People-ESS)`,
         type: 'error'
       });
       setTimeout(() => setClockInOutMessage(null), 4000);
@@ -62,6 +74,7 @@ export function TimesheetManagement() {
         setClockInOutMessage({ text: '✓ Successfully clocked in', type: 'success' });
         setIsClockedIn(true);
       }
+      await fetchTimesheets(user.id);
       // Auto-dismiss success message
       setTimeout(() => setClockInOutMessage(null), 3000);
     } catch (error) {
@@ -82,15 +95,15 @@ export function TimesheetManagement() {
     setTimeout(() => setShowExportModal(false), 3000);
   };
 
-  const weekSummary = {
-    regular: 38.5,
-    overtime: 0,
-    total: 38.5,
-    target: 40,
-  };
-
   const { timesheets, clockIn, clockOut, getOpenEntry, fetchTimesheets } = useTimesheets();
   const [recentEntries, setRecentEntries] = useState<any[]>([]);
+
+  const userTimesheets = useMemo(() => {
+    if (!user) return [];
+    return timesheets.filter(t => t.employeeId === user.id).sort((a, b) => new Date(b.clockIn).getTime() - new Date(a.clockIn).getTime());
+  }, [timesheets, user]);
+
+  const openEntry = user ? getOpenEntry(user.id) : undefined;
 
   useEffect(() => {
     if (!user) return;
@@ -99,20 +112,102 @@ export function TimesheetManagement() {
   }, [user, fetchTimesheets]);
 
   useEffect(() => {
+    const timer = openEntry ? window.setInterval(() => setNow(Date.now()), 1000) : undefined;
+    return () => {
+      if (timer) window.clearInterval(timer);
+    };
+  }, [openEntry]);
+
+  useEffect(() => {
     if (!user) return;
-    const userEntries = timesheets.filter(t => t.employeeId === user.id).slice(0, 10);
-    setRecentEntries(userEntries.map(e => ({
+
+    const weekStart = new Date();
+    const offset = (weekStart.getDay() + 6) % 7;
+    weekStart.setDate(weekStart.getDate() - offset);
+    weekStart.setHours(0, 0, 0, 0);
+
+    const currentWeekEntries = userTimesheets.filter((entry) => {
+      const entryDate = new Date(entry.clockIn);
+      return entryDate >= weekStart && entryDate <= new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000 - 1);
+    });
+
+    const weekDates = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(weekStart);
+      date.setDate(date.getDate() + index);
+      return date;
+    });
+
+    setCurrentWeek(
+      weekDates.map((date) => {
+        const dateKey = date.toLocaleDateString();
+        const dayTotalMinutes = currentWeekEntries
+          .filter((entry) => new Date(entry.clockIn).toLocaleDateString() === dateKey)
+          .reduce((sum, entry) => sum + (entry.durationMinutes ?? 0), 0);
+
+        return {
+          day: date.toLocaleDateString(undefined, { weekday: "short" }),
+          date: date.toLocaleDateString(),
+          hours: Number((dayTotalMinutes / 60).toFixed(2)),
+          status: dayTotalMinutes > 0 ? "approved" : "pending",
+        };
+      })
+    );
+  }, [userTimesheets, user]);
+
+  useEffect(() => {
+    if (!user) return;
+    const open = getOpenEntry(user.id);
+    setIsClockedIn(!!open);
+    const entries = userTimesheets.slice(0, 10).map((e) => ({
       date: e.clockIn ? new Date(e.clockIn).toLocaleDateString() : "-",
       clockIn: e.clockIn ? new Date(e.clockIn).toLocaleTimeString() : "-",
       clockOut: e.clockOut ? new Date(e.clockOut).toLocaleTimeString() : "-",
       break: "-",
-      total: e.durationMinutes ? `${(e.durationMinutes/60).toFixed(2)} hrs` : (e.clockOut ? "0.00 hrs" : "-"),
+      total: e.clockOut
+        ? `${((e.durationMinutes ?? 0) / 60).toFixed(2)} hrs`
+        : openEntry && openEntry.id === e.id
+        ? `${Math.floor((now - new Date(e.clockIn).getTime()) / 3600000)}:${Math.floor(((now - new Date(e.clockIn).getTime()) % 3600000) / 60000)
+            .toString()
+            .padStart(2, "0")} hrs`
+        : "-",
       status: e.clockOut ? "approved" : "pending",
-    })));
+    }));
+    setRecentEntries(entries);
+  }, [userTimesheets, user, getOpenEntry, openEntry, now]);
 
-    const open = user ? getOpenEntry(user.id) : undefined;
-    setIsClockedIn(!!open);
-  }, [timesheets, user, getOpenEntry]);
+  const elapsedTime = openEntry
+    ? `${Math.floor((now - new Date(openEntry.clockIn).getTime()) / 3600000)}:${Math.floor(((now - new Date(openEntry.clockIn).getTime()) % 3600000) / 60000)
+        .toString()
+        .padStart(2, "0")}`
+    : "0:00";
+
+  const weekSummary = useMemo(() => {
+    const nowDate = new Date();
+    const offset = (nowDate.getDay() + 6) % 7;
+    const weekStart = new Date(nowDate);
+    weekStart.setDate(nowDate.getDate() - offset);
+    weekStart.setHours(0, 0, 0, 0);
+    const weekEnd = new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000 - 1);
+
+    const currentWeekMinutes = userTimesheets.reduce((sum, entry) => {
+      const entryDate = new Date(entry.clockIn);
+      if (entryDate >= weekStart && entryDate <= weekEnd) {
+        return sum + (entry.durationMinutes ?? 0);
+      }
+      return sum;
+    }, 0);
+
+    const totalHours = currentWeekMinutes / 60;
+    const overtimeHours = Math.max(0, totalHours - 40);
+    const regularHours = Math.max(0, Math.min(totalHours, 40));
+
+    return {
+      regular: Number(regularHours.toFixed(2)),
+      overtime: Number(overtimeHours.toFixed(2)),
+      total: Number(totalHours.toFixed(2)),
+      target: 40,
+    };
+  }, [userTimesheets]);
 
   return (
     <div className="space-y-6">
@@ -197,7 +292,11 @@ export function TimesheetManagement() {
               <p className="text-sm text-red-700 mt-0.5">
                 {networkChecking ? 'Checking network...' : networkInfo}
               </p>
-              <p className="text-xs text-red-600 mt-1">⚠ Clock in/out is disabled until you connect to People-ESS network (192.168.206.x)</p>
+              {requireCompanyNetwork ? (
+                <p className="text-xs text-red-600 mt-1">⚠ Clock in/out is disabled until you connect to People-ESS network (192.168.206.x)</p>
+              ) : (
+                <p className="text-xs text-yellow-600 mt-1">Remote clock in/out is enabled. Network status is informational only.</p>
+              )}
             </div>
           </>
         )}
@@ -244,22 +343,22 @@ export function TimesheetManagement() {
               {isClockedIn ? "✓ You are currently clocked in" : "✗ You are currently clocked out"}
             </p>
             {isClockedIn && (
-              <p className="text-blue-100 mt-2">Time elapsed: 3h 24m</p>
+              <p className="text-blue-100 mt-2">Time elapsed: {elapsedTime}</p>
             )}
           </div>
           <button
             onClick={handleClockInOut}
-            disabled={!isOnCompanyNetwork || isClockingInOut || networkChecking}
+            disabled={(!allowRemoteClockIn && !isOnCompanyNetwork) || isClockingInOut || networkChecking}
             className={`flex items-center gap-3 px-8 py-4 rounded-xl font-semibold transition-all shadow-lg ${
               isClockedIn
-                ? isOnCompanyNetwork 
-                  ? "bg-red-500 hover:bg-red-600 active:bg-red-700"
-                  : "bg-gray-400 cursor-not-allowed opacity-60"
-                : isOnCompanyNetwork
-                ? "bg-white text-blue-600 hover:bg-blue-50 active:bg-blue-100"
-                : "bg-gray-400 cursor-not-allowed opacity-60"
+                ? (!allowRemoteClockIn && !isOnCompanyNetwork)
+                  ? "bg-gray-400 cursor-not-allowed opacity-60"
+                  : "bg-red-500 hover:bg-red-600 active:bg-red-700"
+                : (!allowRemoteClockIn && !isOnCompanyNetwork)
+                ? "bg-gray-400 cursor-not-allowed opacity-60"
+                : "bg-white text-blue-600 hover:bg-blue-50 active:bg-blue-100"
             }`}
-            title={!isOnCompanyNetwork ? "Connect to People-ESS network to clock in/out" : ""}
+            title={!allowRemoteClockIn && !isOnCompanyNetwork ? "Connect to People-ESS network to clock in/out" : ""}
           >
             {isClockingInOut ? (
               <>
