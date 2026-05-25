@@ -1,5 +1,5 @@
 import { ArrowLeft, Home } from "lucide-react";
-import { useNavigate } from "react-router";
+import { useSafeNavigate } from "../../hooks/useSafeNavigate";
 import { Breadcrumbs } from "./Breadcrumbs";
 
 interface PageHeaderProps {
@@ -22,7 +22,7 @@ export function PageHeader({
   actions,
   badge,
 }: PageHeaderProps) {
-  const navigate = useNavigate();
+  const navigate = useSafeNavigate();
 
   const badgeColors = {
     blue: "bg-blue-100 text-blue-700 border-blue-200",
