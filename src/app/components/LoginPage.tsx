@@ -261,15 +261,36 @@ export function LoginPage() {
           </div>
         </div>
 
-        <div className="mt-10 text-center text-sm text-slate-500">
-          <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 text-slate-600 shadow-sm">
-            <span className="h-8 w-8 rounded-full bg-slate-200 flex items-center justify-center">L</span>
-            <span>Manufacturing Workforce Management - Chicago Plant</span>
-          </div>
-          <p className="mt-4 text-xs text-slate-400">Built and Maintained by GROHIGH TECHNOLOGIES AND SERVICES PRIVATE LIMITED</p>
-          <p className="mt-4">© 2026 LSP USA LLC. All rights reserved.</p>
-        </div>
-      </div>
-    </div>
-  );
+       <div className="mt-10 text-center text-sm text-slate-500">
+  <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 text-slate-600">
+    <span className="h-8 w-8 rounded-full bg-slate-200 flex items-center justify-center">
+      L
+    </span>
+
+    <span>
+      Manufacturing Workforce Management - Chicago Plant
+    </span>
+  </div>
+
+  <div className="mt-4">
+    <p className="text-xs text-slate-400">
+      Powered by{" "}
+      <a
+        href="https://grohigh.co.in"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-blue-500 hover:text-blue-700 hover:underline"
+      >
+        GROHIGH TECHNOLOGIES AND SERVICES PRIVATE LIMITED
+      </a>
+    </p>
+
+    <p className="mt-2 text-xs text-slate-500">
+      © 2026 LSP USA LLC. All rights reserved.
+    </p>
+  </div>
+ </div>
+ </div>
+</div>
+);
 }
