@@ -1,0 +1,44 @@
+employee_no,name,korean_name,email,location,department,job_title,employment_type,hire_date,status
+LSP USA-240812,"Im, Kwon Bin",임권빈,kwon.bin.im@lsp.llc,PWSAZ,Equipment,팀장,Exempt,2024-08-12,Active
+LSP USA-260329,"Lee, Soonbaek",이순백,soonbaek.lee@lsp.llc,PWSAZ,Equipment,Staff,Exempt,2026-03-29,Active
+LSP USA-260406,"Park, Siyeon",박시연,siyeon.park@lsp.llc,PWSAZ,Equipment,Staff,Non-Exempt,2026-04-06,Active
+LSP USA-260909,Jeongtak Han,한정탁,jeongtak.han@lsp.llc,PWSAZ,Equipment,Staff,Non-Exempt,2026-09-08,Active
+LSP USA-260611,"Park, Junghoo",박정후,junghoo.park@lsp.llc,PWSAZ,장비,,Non-Exempt,26년 6월,Active
+LSP USA-250819,"Lim, Hyockjin",임혁진,hyockjin.lim@lsp.llc,ESLS,Vision,팀장,Exempt,2025-08-19,Active
+LSP USA-230622,"PHAN, VIET LONG",롱,viet.long.phan@lsp.llc,ESLS,Vision,Staff,Non-Exempt,2023-06-22,Active
+LSP USA-241202,"HOANG, THIEN VU",토마스,thien.vu.hoang@lsp.llc,ESLS,Vision,Staff,Non-Exempt,2024-12-02,Active
+LSP USA-240628,"Yoon, Hyungu",윤현구,hyungu.yoon@lsp.llc,ESLS,Vision,Staff,Non-Exempt,2024-06-28,Active
+LSP USA-260504,"Sim, Hyunseok",심현석,hyunseok.sim@lsp.llc,ESLS,Vision,,Non-Exempt,2026-05-04,Active
+LSP USA-260522,"Jin, Hyunsoo",진현수,hyunsoo.jin@lsp.llc,ESLS,Vision,Staff,Non-Exempt,2026-06-01,Active
+LSP USA-260616,"Yun, Seongil",윤승일,seongil.yun@lsp.llc,ESLS,비번,,Non-Exempt,2026-06-16,Active
+LSP USA-250818,"Koo, Sungmo",구성모,sungmo.koo@lsp.llc,ESLS,Vision,Staff,Non-Exempt,2025-08-18,Active
+LSP USA-260827,"Lee, Janghee",이장희,janghee.lee@lsp.llc,ESLS,Vision,Staff,Non-Exempt,2026-08-27,Active
+LSP USA-260518,"Lee, Samyeol",이삼열,samyeol.lee@lsp.llc,ESLS,Vision,Staff,Non-Exempt,2026-05-18,Active
+LSP USA-250122,CHO YOUNGSUK,조용석,cho.youngsuk@lsp.llc,ESMI,Vision,Staff,Non-Exempt,2025-01-22,Active
+LSP USA-260216,"Dandu, Kavya Kirthi",단두,kavya.kirthi.dandu@lsp.llc,ESMI,Vision,Staff,Non-Exempt,2026-02-16,Active
+LSP USA-250804,"Cheon, Jewan",천제완,jewan.cheon@lsp.llc,ESHD,Vision,Staff,Non-Exempt,2025-08-04,Active
+LSP USA-231113,"Song, Haneung",송한응,haneung.song@lsp.llc,ESHD,Admin&HR,팀장,Exempt,2023-11-13,Active
+LSP USA-250127,"SUNG, YUNYONG",성윤용,yunyong.sung@lsp.llc,UC1,Equipment,팀장,Exempt,2025-01-27,Active
+LSP USA-240712,"Lee, Soohong",이수홍,soohong.lee@lsp.llc,UC1,Vision,파트장,Exempt,2024-07-12,Active
+LSP USA-250714,"Lee, Dongwan",이동완,dongwan.lee@lsp.llc,UC1,Equipment,파트장,Exempt,2025-07-14,Active
+LSP USA-220417,"SONG, HAEUN",송하은,haeun.song@lsp.llc,UC1,Vision,Part Leader,Exempt,2022-04-17,Active
+LSP USA-240916,"Yang, Jihoon",양지훈,jihoon.yang@lsp.llc,UC1,Vision,Part Leader,Exempt,2024-09-16,Active
+LSP USA-250104,"CHOI, DONGJU",최동주,dongju.choi@lsp.llc,UC1,Equipment,Staff,Exempt,2025-01-04,Active
+LSP USA-240729,"Tran, Anh Kha",카이,anh.kha.tran@lsp.llc,UC1,Equipment,Staff,Non-Exempt,2024-07-29,Active
+LSP USA-240730,"Nguyen, Duc Thang (Peter)",피터,duc.thang.peter.nguyen@lsp.llc,UC1,Vision,Staff,Non-Exempt,2024-07-29,Active
+LSP USA-240924,"Byeon, Minwoo",변민우,minwoo.byeon@lsp.llc,UC1,Equipment,Staff,Non-Exempt,2024-09-23,Active
+LSP USA-250623,"Choi, Sumin",최수민,sumin.choi@lsp.llc,UC1,Admin&HR,Staff,Non-Exempt,2025-06-23,Active
+LSP USA-251208,"Kim, Taehan",김태한,taehan.kim@lsp.llc,UC1,R&D,Staff,Exempt,2025-12-08,Active
+LSP USA-231010,"Cho, Chihyeon",조치현,chihyeon.cho@lsp.llc,UC2,Vision,팀장,Exempt,2023-10-10,Active
+LSP USA-240821,"Lee, Sungwoo",이성우,sungwoo.lee@lsp.llc,UC2,Vision,파트장,Exempt,2024-08-21,Active
+LSP USA-240530,"Nguyen, Ngockha",케인,ngockha.nguyen@lsp.llc,UC2,Vision,Staff,Exempt,2024-05-30,Active
+LSP USA-241009,"Choi, Sungwon",최성원,sungwon.choi@lsp.llc,UC2,Equipment,Staff,Non-Exempt,2024-10-09,Active
+LSP USA-241107,"LEE, HYODONG",이효동,hyodong.lee@lsp.llc,UC2,Vision,Part Leader,Exempt,2024-11-07,Active
+LSP USA-241112,"Chae, Haram",채하람,haram.chae@lsp.llc,UC2,Vision,Staff,Exempt,2024-11-12,Active
+LSP USA-250113,"Choi, Eunji",최은지,eunji.choi@lsp.llc,UC2,Equipment,Staff,Non-Exempt,2025-01-13,Active
+LSP USA-250820,"Alvarenga, Herminia",헤르미나,herminia.alvarenga@lsp.llc,UC2,Vision,Staff,Non-Exempt,2025-08-18,Active
+LSP USA-260428,"Lee, Kwanhoon",이관훈,kwanhoon.lee@lsp.llc,UC2,Vision,Staff,Non-Exempt,26년 6월,Active
+LSP USA-260424,"Cho, Joshua W",조슈아조,joshua.w.cho@lsp.llc,UC2,Vision,Staff,Non-Exempt,26년 6월,Active
+LSP USA-250624,"Park, Kang Soo",박강수,kang.soo.park@lsp.llc,R&D,R&D,팀장,Exempt,2025-06-23,Active
+LSP USA-240513,"Loganathan, Abhishek",아비쉑,abhishek.loganathan@lsp.llc,R&D,R&D,Staff,Exempt,2024-05-13,Active
+LSP USA-240715,"Wang, Weihang",빅터,weihang.wang@lsp.llc,R&D,Vision,Staff,Exempt,2024-07-15,Active

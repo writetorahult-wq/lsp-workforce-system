@@ -15,6 +15,7 @@ import {
   UserPlus,
   Building,
   FileSpreadsheet,
+  CircleHelp,
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { useAuth } from "../contexts/AuthContext";
@@ -159,6 +160,12 @@ export function RootLayout() {
       href: "/interaction-test",
       icon: TestTube,
       roles: ["employee", "team_leader", "hr_admin"]
+    },
+    {
+      name: "Help & Support",
+      href: "/help",
+      icon: CircleHelp,
+      roles: ["employee", "team_leader", "hr_admin", "super_admin"]
     },
   ];
 

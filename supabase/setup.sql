@@ -8,6 +8,8 @@ create table if not exists employees (
   email text not null unique,
   role text not null check (role in ('hr_admin', 'team_leader', 'employee')),
   department text not null default 'Operations',
+  location text,
+  leader_group text,
   position text not null default 'Employee',
   team text,
   phone_number text,
@@ -24,7 +26,9 @@ create table if not exists employees (
   work_hours integer,
   overtime_hours integer,
   attendance_summary text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  location_history jsonb,
+  previous_locations text[]
 );
 
 create table if not exists adp_integrations (
@@ -117,3 +121,59 @@ create table if not exists preference_overrides (
   override_reason text not null,
   created_at timestamptz not null default now()
 );
+
+create table if not exists software_issue_reports (
+  id bigserial primary key,
+  issue_type text not null,
+  subject text not null,
+  description text not null,
+  reporter_employee_id integer references employees(id) on delete set null,
+  reporter_name text,
+  reporter_email text,
+  reporter_role text,
+  page_url text,
+  user_agent text,
+  status text not null default 'pending' check (status in ('pending', 'reviewing', 'resolved', 'closed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists timesheets (
+  id bigserial primary key,
+  employee_id integer not null references employees(id) on delete cascade,
+  location_id text,
+  clock_in timestamptz not null,
+  clock_out timestamptz,
+  duration_minutes integer,
+  note text,
+  status text not null default 'pending',
+  reviewed_by text,
+  reviewed_at timestamptz,
+  submitted_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+alter table software_issue_reports enable row level security;
+
+create policy "authenticated users can submit issue reports" on software_issue_reports
+  for insert to authenticated with check (true);
+
+create policy "support staff can read issue reports" on software_issue_reports
+  for select to authenticated using (
+    exists (
+      select 1 from employees
+      where employees.email = lower(coalesce(auth.jwt() ->> 'email', ''))
+        and employees.role in ('hr_admin', 'super_admin')
+    )
+  );
+
+alter table timesheets enable row level security;
+
+create policy "authenticated users can insert own timesheets" on timesheets
+  for insert to authenticated with check (true);
+
+create policy "authenticated users can update timesheets" on timesheets
+  for update to authenticated using (true) with check (true);
+
+create policy "authenticated users can read timesheets" on timesheets
+  for select to authenticated using (true);

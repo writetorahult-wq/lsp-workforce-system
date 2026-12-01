@@ -1,13 +1,15 @@
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from "react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "./AuthContext";
+import { importedEmployees } from "../data/importedEmployees";
 
 export interface Employee {
   id: number;
   name: string;
   email: string;
-  role: "employee" | "team_leader" | "hr_admin";
+  role: "employee" | "team_leader" | "hr_admin" | "super_admin";
   department: string;
+  location?: string;
   position: string;
   phoneNumber?: string;
   hireDate: string;
@@ -23,6 +25,14 @@ export interface Employee {
     phone: string;
     relationship: string;
   };
+  employeeNo?: string;
+  koreanName?: string;
+  employmentType?: string;
+  hourlyRate?: number;
+  salary?: number;
+  workLocationStartDate?: string;
+  previousLocations?: string[];
+  locationHistory?: Array<{ location: string; startDate: string; endDate?: string }>;
 }
 
 interface EmployeeContextType {
@@ -41,6 +51,35 @@ interface EmployeeContextType {
 const EmployeeContext = createContext<EmployeeContextType | undefined>(undefined);
 
 const initialEmployees: Employee[] = [];
+
+const offlineDemoEmployees: Employee[] = [
+  { id: 1, name: "Dong Jin", email: "dj.ji@lsp.llc", role: "super_admin", department: "Executive", location: "All Locations", position: "CEO", hireDate: "2023-03-06", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "Leadership" },
+  { id: 101, name: "Chicago Team Leader", email: "chicago.leader@lsp.llc", role: "team_leader", department: "Equipment", location: "Chicago Plant", position: "Team Leader", hireDate: "2024-01-10", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "A" },
+  { id: 102, name: "Chicago Employee", email: "chicago.employee@lsp.llc", role: "employee", department: "Equipment", location: "Chicago Plant", position: "Equipment Technician", hireDate: "2024-04-15", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "A" },
+  { id: 201, name: "PWSAZ Team Leader", email: "pwsaz.leader@lsp.llc", role: "team_leader", department: "Equipment", location: "PWSAZ", position: "Team Leader", hireDate: "2024-02-10", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "PWSAZ" },
+  { id: 202, name: "PWSAZ Employee", email: "pwsaz.employee@lsp.llc", role: "employee", department: "Equipment", location: "PWSAZ", position: "Equipment Operator", hireDate: "2024-06-10", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "PWSAZ" },
+  { id: 301, name: "ESLS Team Leader", email: "esls.leader@lsp.llc", role: "team_leader", department: "Vision", location: "ESLS", position: "Team Leader", hireDate: "2023-11-10", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "ESLS" },
+  { id: 302, name: "ESLS Employee", email: "esls.employee@lsp.llc", role: "employee", department: "Vision", location: "ESLS", position: "Vision Specialist", hireDate: "2024-05-10", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "ESLS" },
+  { id: 401, name: "ESMI Team Leader", email: "esmi.leader@lsp.llc", role: "team_leader", department: "Vision", location: "ESMI", position: "Team Leader", hireDate: "2024-01-15", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "ESMI" },
+  { id: 402, name: "ESMI Employee", email: "esmi.employee@lsp.llc", role: "employee", department: "Vision", location: "ESMI", position: "Vision Technician", hireDate: "2024-07-15", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "ESMI" },
+  { id: 501, name: "ESHD Team Leader", email: "eshd.leader@lsp.llc", role: "team_leader", department: "Administration", location: "ESHD", position: "Team Leader", hireDate: "2024-02-15", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "ESHD" },
+  { id: 502, name: "ESHD Employee", email: "eshd.employee@lsp.llc", role: "employee", department: "Administration", location: "ESHD", position: "Administrative Staff", hireDate: "2024-08-15", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "ESHD" },
+  { id: 601, name: "UC1 Team Leader", email: "uc1.leader@lsp.llc", role: "team_leader", department: "Equipment", location: "UC1", position: "Team Leader", hireDate: "2023-10-10", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "UC1" },
+  { id: 602, name: "UC1 Employee", email: "uc1.employee@lsp.llc", role: "employee", department: "Equipment", location: "UC1", position: "Laser Technician", hireDate: "2024-09-10", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "UC1" },
+  { id: 701, name: "UC2 Team Leader", email: "uc2.leader@lsp.llc", role: "team_leader", department: "Vision", location: "UC2", position: "Team Leader", hireDate: "2023-12-10", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "UC2" },
+  { id: 702, name: "UC2 Employee", email: "uc2.employee@lsp.llc", role: "employee", department: "Vision", location: "UC2", position: "Vision Specialist", hireDate: "2024-10-10", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "UC2" },
+  { id: 801, name: "R&D Team Leader", email: "rd.leader@lsp.llc", role: "team_leader", department: "R&D", location: "R&D", position: "Team Leader", hireDate: "2023-09-10", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "R&D" },
+  { id: 802, name: "R&D Employee", email: "rd.employee@lsp.llc", role: "employee", department: "R&D", location: "R&D", position: "R&D Engineer", hireDate: "2024-11-10", status: "active", ptoBalance: 15, sickLeaveBalance: 7, team: "R&D" },
+];
+
+const allOfflineEmployees: Employee[] = (() => {
+  const existingByEmail = new Map(offlineDemoEmployees.map((employee) => [employee.email.toLowerCase(), employee]));
+  for (const employee of importedEmployees) {
+    const email = employee.email.toLowerCase();
+    if (!existingByEmail.has(email)) existingByEmail.set(email, employee);
+  }
+  return Array.from(existingByEmail.values());
+})();
 
 const deriveLeaderGroup = (department?: string) => {
   if (!department) return undefined;
@@ -124,6 +163,7 @@ const normalizeEmployee = (row: any): Employee => {
   };
 
   const normalizedDepartment = normalizeDepartmentName(row.department) || "Operations";
+  const normalizedLocation = normalizeText(row.location ?? row.adp_location ?? row.site ?? undefined) || undefined;
   const normalizedTeam = normalizeTeamValue(row.team ?? row.subteam ?? undefined);
   const normalizedLeaderGroup = row.leader_group ?? deriveLeaderGroup(normalizedDepartment);
 
@@ -133,6 +173,7 @@ const normalizeEmployee = (row: any): Employee => {
     email: row.email,
     role: row.role || "employee",
     department: normalizedDepartment,
+    location: normalizedLocation,
     position: row.position || (row.role === "hr_admin" ? "HR Administrator" : row.role === "team_leader" ? "Team Leader" : "Employee"),
     phoneNumber: row.phone_number ?? undefined,
     hireDate: row.hire_date ? row.hire_date.toString().slice(0, 10) : new Date().toISOString().split("T")[0],
@@ -144,6 +185,20 @@ const normalizeEmployee = (row: any): Employee => {
     subteam: normalizedTeam,
     leaderGroup: normalizedLeaderGroup,
     emergencyContact,
+    employeeNo: row.employee_no ?? undefined,
+    koreanName: row.korean_name ?? undefined,
+    employmentType: row.employment_type ?? undefined,
+    hourlyRate: row.hourly_rate != null ? Number(row.hourly_rate) : undefined,
+    salary: row.salary != null ? Number(row.salary) : undefined,
+    workLocationStartDate: row.work_location_start_date ?? row.location_start_date ?? row.hire_date?.toString().slice(0, 10) ?? undefined,
+    previousLocations: Array.isArray(row.previous_locations) ? row.previous_locations : undefined,
+    locationHistory: Array.isArray(row.location_history)
+      ? row.location_history.map((history: any) => ({
+          location: history.location,
+          startDate: history.startDate ?? history.start_date,
+          endDate: history.endDate ?? history.end_date,
+        }))
+      : undefined,
   };
 };
 
@@ -157,11 +212,24 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
     setLoadError(null);
 
     if (!user) {
-      console.log("[Employees] No authenticated user yet; clearing employee list.");
       setEmployees([]);
+      setAllEmployees([]);
       return;
     }
 
+    setAllEmployees(allOfflineEmployees);
+
+    if (user.role === "hr_admin" || (user.role as string) === "super_admin") {
+      setEmployees(allOfflineEmployees);
+    } else {
+      const location = normalizeWorkbookLocation(user.location);
+      setEmployees(allOfflineEmployees.filter((employee) => {
+        const employeeLocation = normalizeWorkbookLocation(employee.location);
+        return employeeLocation === location;
+      }));
+    }
+
+    /* Supabase employee fetch suspended for workbook/demo mode.
     try {
       const { data, error } = await supabase.from("employees").select("*");
       console.log("[Employees] Fetched:", data);
@@ -169,8 +237,14 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
 
       if (error) {
         console.warn("[Supabase] Could not fetch employees:", error.message);
-        setLoadError(error.message ?? "Failed to fetch employees");
-        setEmployees([]);
+        if (user.role === "hr_admin" || (user.role as string) === "super_admin") {
+          setAllEmployees(offlineDemoEmployees);
+          setEmployees(offlineDemoEmployees);
+        } else {
+          setAllEmployees(offlineDemoEmployees);
+          setEmployees(offlineDemoEmployees.filter((employee) => employee.location === user.location));
+        }
+        setLoadError(null);
         return;
       }
 
@@ -203,8 +277,13 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
         visibleEmployees = data;
       } else if (user.role === "team_leader") {
         const leaderGroup = currentEmployeeRow?.leader_group;
-        console.log("[Employees] Current leader_group:", leaderGroup);
-        visibleEmployees = data.filter((e: any) => e.leader_group === leaderGroup);
+        const location = currentEmployeeRow?.location || user.location;
+        console.log("[Employees] Current leader_group:", leaderGroup, "location:", location);
+        visibleEmployees = data.filter((e: any) => {
+          if (location && e.location && e.location === location) return true;
+          if (leaderGroup && e.leader_group === leaderGroup) return true;
+          return e.department === user.department;
+        });
       } else {
         visibleEmployees = data.filter((e: any) => e.email === user.email);
       }
@@ -213,33 +292,20 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
       setEmployees(visibleEmployees.map(normalizeEmployee));
     } catch (err: any) {
       console.error("[Supabase] fetchEmployees error:", err);
-      setLoadError(err?.message ?? String(err));
-      setEmployees([]);
+      if (user.role === "hr_admin" || (user.role as string) === "super_admin") {
+        setAllEmployees(offlineDemoEmployees);
+        setEmployees(offlineDemoEmployees);
+      } else {
+        setAllEmployees(offlineDemoEmployees);
+        setEmployees(offlineDemoEmployees.filter((employee) => employee.location === user.location));
+      }
+      setLoadError(null);
     }
+    */
   }, [user]);
 
   useEffect(() => {
     void fetchEmployees();
-
-    const channel = supabase
-      .channel("employees")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "employees" },
-        (payload) => {
-          console.log("[Employees] Realtime event received:", payload);
-          void fetchEmployees();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      try {
-        void supabase.removeChannel(channel);
-      } catch (err) {
-        console.warn("[Employees] Failed to remove realtime channel:", err);
-      }
-    };
   }, [fetchEmployees]);
 
   const reloadEmployees = useCallback(async () => {
@@ -303,6 +369,7 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
       email: employee.email,
       role: employee.role,
       department: normalizedDepartment,
+      location: employee.location,
       position: employee.position,
       team: normalizedTeam,
       leader_group: employee.leaderGroup ?? deriveLeaderGroup(normalizedDepartment),
@@ -313,7 +380,9 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
       sick_leave_balance: employee.sickLeaveBalance,
       address: employee.address,
       emergency_contact: employee.emergencyContact,
-    }).select("id, name, email, role, department, position, team, leader_group, phone_number, hire_date, status, pto_balance, sick_leave_balance, address, emergency_contact").single();
+      location_history: employee.locationHistory ?? [],
+      previous_locations: (employee.locationHistory ?? []).map((history) => history.location).filter(Boolean),
+    }).select("id, name, email, role, department, location, position, team, leader_group, phone_number, hire_date, status, pto_balance, sick_leave_balance, address, emergency_contact, employee_no, korean_name, employment_type, hourly_rate, salary, work_location_start_date, location_history, previous_locations").single();
 
     if (error) {
       console.warn("[Supabase] Could not add employee:", error.message);
@@ -381,6 +450,7 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
     const payload: any = {
       ...updatedData,
       department: normalizedDepartment || updatedData.department,
+      location: updatedData.location,
       team: normalizedTeam,
       leader_group: updatedData.leaderGroup ?? deriveLeaderGroup(normalizedDepartment || updatedData.department),
       phone_number: updatedData.phoneNumber,
@@ -388,6 +458,8 @@ export function EmployeeProvider({ children }: { children: ReactNode }) {
       pto_balance: updatedData.ptoBalance,
       sick_leave_balance: updatedData.sickLeaveBalance,
       emergency_contact: updatedData.emergencyContact,
+      location_history: updatedData.locationHistory ?? [],
+      previous_locations: (updatedData.locationHistory ?? []).map((history) => history.location).filter(Boolean),
     };
 
     delete payload.phoneNumber;
@@ -473,3 +545,11 @@ export function useEmployees() {
   }
   return context;
 }
+
+const normalizeWorkbookLocation = (location?: string) => {
+  const value = (location || "").trim().toLowerCase();
+  if (!value || value.includes("all location") || value === "pwsil") return "CHICAGO";
+  if (value.includes("chicago") || value === "chicago plant") return "CHICAGO";
+  if (value === "r&d" || value === "r d" || value === "rd" || value === "rnd") return "R&D";
+  return value.toUpperCase();
+};

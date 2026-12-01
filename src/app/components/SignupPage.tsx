@@ -10,6 +10,7 @@ export function SignupPage() {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("employee");
   const [department, setDepartment] = useState("");
+  const [location, setLocation] = useState("");
   const [position, setPosition] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -28,19 +29,18 @@ export function SignupPage() {
         return;
       }
 
-      const { error: authError } = await supabase.auth.signUp(
-        {
-          email: normalizedEmail,
-          password,
-        },
-        {
+      const { error: authError } = await supabase.auth.signUp({
+        email: normalizedEmail,
+        password,
+        options: {
           emailRedirectTo: `${window.location.origin}/login`,
           data: {
             full_name: name,
             role,
+            location: role === "hr_admin" ? "All Locations" : location,
           },
-        }
-      );
+        },
+      });
 
       if (authError) {
         throw authError;
@@ -51,6 +51,7 @@ export function SignupPage() {
         email: normalizedEmail,
         role,
         department: department || (role === "hr_admin" ? "Executive" : role === "team_leader" ? "Manufacturing" : "Operations"),
+        location: role === "hr_admin" ? "All Locations" : location || null,
         position: position || (role === "hr_admin" ? "HR Administrator" : role === "team_leader" ? "Team Leader" : "Employee"),
       });
 
@@ -63,6 +64,7 @@ export function SignupPage() {
       setEmail("");
       setPassword("");
       setDepartment("");
+      setLocation("");
       setPosition("");
       setRole("employee");
     } catch (err) {
@@ -170,6 +172,20 @@ export function SignupPage() {
                     placeholder="Manufacturing"
                   />
                 </div>
+                <div>
+                  <label htmlFor="location" className="block text-sm font-medium text-slate-700 mb-2">Location</label>
+                  <input
+                    id="location"
+                    type="text"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    className="w-full rounded-3xl border border-slate-200 bg-slate-50 px-4 py-4 text-base text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+                    placeholder="Headquarters"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                 <div>
                   <label htmlFor="position" className="block text-sm font-medium text-slate-700 mb-2">Position</label>
                   <input

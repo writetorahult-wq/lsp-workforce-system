@@ -10,21 +10,14 @@ import {
   Moon,
   Play,
   Square,
-  Wifi,
-  WifiOff,
-  Shield,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
-import { useCompanyNetwork } from "../hooks/useCompanyNetwork";
 import { useTimesheets } from "../contexts/TimesheetContext";
 import { useToast } from "../contexts/ToastContext";
 import { QuickActionsPanel } from "./QuickActionsPanel";
 
 export function EmployeeDashboard() {
   const { user } = useAuth();
-  const { isOnCompanyNetwork, networkInfo, isChecking } = useCompanyNetwork();
-  const requireCompanyNetwork = import.meta.env.VITE_REQUIRE_COMPANY_NETWORK_FOR_CLOCKIN === "true";
-  const allowRemoteClockIn = !requireCompanyNetwork;
   const { timesheets, clockIn, clockOut, getOpenEntry, fetchTimesheets } = useTimesheets();
   const toast = useToast();
   const [isClockedIn, setIsClockedIn] = useState(false);
@@ -85,11 +78,6 @@ export function EmployeeDashboard() {
       return;
     }
 
-    if (!allowRemoteClockIn && !isOnCompanyNetwork) {
-      toast.error("Network Required", "You must be on the company network to clock in/out.");
-      return;
-    }
-
     try {
       if (isClockedIn) {
         await clockOut(user.id);
@@ -101,9 +89,10 @@ export function EmployeeDashboard() {
         toast.success("Clocked In", "Your shift has started. Have a productive day!");
       }
       await fetchTimesheets(user.id);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Dashboard clock action failed:", error);
-      toast.error("Clock Error", "Unable to change your clock status. Please try again.");
+      const detail = error?.message ? ` ${error.message}` : "";
+      toast.error("Clock Error", `Unable to change your clock status.${detail}`);
     }
   };
   const summaryCards = [
@@ -142,51 +131,6 @@ export function EmployeeDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Clock In/Out Card */}
         <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-6 text-white">
-          {/* Network Status Banner */}
-          <div className={`mb-4 p-3 rounded-lg border ${
-            isChecking
-              ? "bg-yellow-500/20 border-yellow-400/30"
-              : isOnCompanyNetwork
-              ? "bg-green-500/20 border-green-400/30"
-              : allowRemoteClockIn
-              ? "bg-yellow-50 border-yellow-200"
-              : "bg-red-500/20 border-red-400/30"
-          }`}>
-            <div className="flex items-center gap-2">
-              {isChecking ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
-                  <span className="text-sm font-medium">Checking network...</span>
-                </>
-              ) : isOnCompanyNetwork ? (
-                <>
-                  <Wifi className="w-4 h-4" />
-                  <div className="flex-1">
-                    <span className="text-sm font-medium">Connected: {networkInfo}</span>
-                    <p className="text-xs opacity-90 mt-0.5">Clock in/out enabled</p>
-                  </div>
-                  <Shield className="w-4 h-4" />
-                </>
-              ) : allowRemoteClockIn ? (
-                <>
-                  <WifiOff className="w-4 h-4" />
-                  <div className="flex-1">
-                    <span className="text-sm font-medium">Remote clock in/out enabled</span>
-                    <p className="text-xs opacity-90 mt-0.5">Network status is informational only.</p>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <WifiOff className="w-4 h-4" />
-                  <div className="flex-1">
-                    <span className="text-sm font-medium">Not on company network</span>
-                    <p className="text-xs opacity-90 mt-0.5">Clock in/out disabled</p>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
           <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="text-xl font-bold mb-2">Clock In/Out</h2>
@@ -199,11 +143,8 @@ export function EmployeeDashboard() {
             </div>
             <button
               onClick={handleClockAction}
-              disabled={(!allowRemoteClockIn && !isOnCompanyNetwork) || isChecking}
               className={`flex items-center gap-3 px-6 py-4 rounded-xl font-semibold transition-all shadow-lg ${
-                (!allowRemoteClockIn && !isOnCompanyNetwork) || isChecking
-                  ? "bg-gray-400 cursor-not-allowed opacity-60"
-                  : isClockedIn
+                isClockedIn
                   ? "bg-red-500 hover:bg-red-600"
                   : "bg-white text-blue-600 hover:bg-blue-50"
               }`}
@@ -225,19 +166,6 @@ export function EmployeeDashboard() {
             <p className="text-sm text-blue-100 mb-1">Current Time</p>
             <p className="text-2xl font-bold">{currentTimeFormatted}</p>
           </div>
-
-          {!isOnCompanyNetwork && !isChecking && (
-            <div className={`mt-4 rounded-lg p-3 ${requireCompanyNetwork ? 'bg-red-500/20 border border-red-400/30' : 'bg-yellow-50 border border-yellow-200'}`}>
-              <p className="text-sm font-medium">
-                {requireCompanyNetwork ? '⚠️ Clock In/Out Restricted' : '⚠️ Remote Clock In/Out Enabled'}
-              </p>
-              <p className="text-xs opacity-90 mt-1">
-                {requireCompanyNetwork
-                  ? 'You must be connected to the LSP Chicago Plant network or company WiFi to clock in/out.'
-                  : 'Remote clock in/out is enabled. Network status is informational only.'}
-              </p>
-            </div>
-          )}
         </div>
 
         {/* Current Shift Card */}

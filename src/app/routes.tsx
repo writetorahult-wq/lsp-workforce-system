@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter, Navigate, useParams } from "react-router-dom";
 import { RootLayout } from "./components/RootLayout";
 import { LoginPage } from "./components/LoginPage";
 import { EmployeeDashboard } from "./components/EmployeeDashboard";
@@ -19,43 +19,50 @@ import { NotFound } from "./components/NotFound";
 import { SignupPage } from "./components/SignupPage";
 import { TestPage } from "./components/TestPage";
 import { InteractionTestPage } from "./components/InteractionTestPage";
+import { HelpPage } from "./components/HelpPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { useAuth } from "./contexts/AuthContext";
 import type { UserRole } from "./contexts/AuthContext";
 import { TimesheetMonitor } from "./components/TimesheetMonitor";
+import { TimesheetReviewPage } from "./components/TimesheetReviewPage";
+import { locationToSlug, slugToLocation } from "./lib/locations";
 
 function LoginRoute() {
   const { user } = useAuth();
 
   if (user) {
-    return <Navigate to="/" replace />;
+    if (user.role === "super_admin" || user.role === "hr_admin") {
+      return <Navigate to="/hr-admin" replace />;
+    }
+    const slug = locationToSlug(user.location);
+    return <Navigate to={slug ? `/location/${slug}` : "/"} replace />;
   }
 
   return <LoginPage />;
 }
 
 function ProtectedScheduling() {
-  return <ProtectedRoute element={SchedulingPage} allowedRoles={["team_leader", "hr_admin"]} />;
+  return <ProtectedRoute element={SchedulingPage} allowedRoles={["team_leader", "hr_admin", "super_admin"]} />;
 }
 
 function ProtectedAutoScheduling() {
-  return <ProtectedRoute element={AutoSchedulingPage} allowedRoles={["team_leader", "hr_admin"]} />;
+  return <ProtectedRoute element={AutoSchedulingPage} allowedRoles={["team_leader", "hr_admin", "super_admin"]} />;
 }
 
 function ProtectedGridView() {
-  return <ProtectedRoute element={ScheduleGridView} allowedRoles={["team_leader", "hr_admin"]} />;
+  return <ProtectedRoute element={ScheduleGridView} allowedRoles={["team_leader", "hr_admin", "super_admin"]} />;
 }
 
 function ProtectedAttendance() {
-  return <ProtectedRoute element={AttendanceDashboard} allowedRoles={["team_leader", "hr_admin"]} />;
+  return <ProtectedRoute element={AttendanceDashboard} allowedRoles={["team_leader", "hr_admin", "super_admin"]} />;
 }
 
 function ProtectedPayroll() {
-  return <ProtectedRoute element={PayrollDashboard} allowedRoles={["hr_admin"]} />;
+  return <ProtectedRoute element={PayrollDashboard} allowedRoles={["hr_admin", "super_admin"]} />;
 }
 
 function ProtectedHRAdmin() {
-  return <ProtectedRoute element={HRAdminDashboard} allowedRoles={["hr_admin"]} />;
+  return <ProtectedRoute element={HRAdminDashboard} allowedRoles={["hr_admin", "super_admin"]} />;
 }
 
 function ProtectedManager() {
@@ -67,7 +74,7 @@ function ProtectedEmployeeManagement() {
 }
 
 function ProtectedTimesheetMonitor() {
-  return <ProtectedRoute element={TimesheetMonitor} allowedRoles={["team_leader", "hr_admin"]} />;
+  return <ProtectedRoute element={TimesheetReviewPage} allowedRoles={["team_leader", "hr_admin", "super_admin"]} />;
 }
 
 function ProtectedAdpSettings() {
@@ -98,6 +105,25 @@ function RoleBasedDashboard() {
   }
 
   return <EmployeeDashboard />;
+}
+
+function LocationDashboard() {
+  const { locationSlug } = useParams();
+  const { user } = useAuth();
+
+  if (!user) return <Navigate to="/login" replace />;
+
+  const location = slugToLocation(locationSlug || "");
+  if (!location) return <Navigate to="/" replace />;
+
+  if (user.role !== "super_admin" && user.role !== "hr_admin") {
+    const assignedSlug = locationToSlug(user.location);
+    if (assignedSlug && assignedSlug !== location.slug) {
+      return <Navigate to={`/location/${assignedSlug}`} replace />;
+    }
+  }
+
+  return <RoleBasedDashboard />;
 }
 
 export const router = createBrowserRouter([
@@ -180,6 +206,14 @@ export const router = createBrowserRouter([
       {
         path: "signup",
         Component: ProtectedSignup,
+      },
+      {
+        path: "location/:locationSlug",
+        element: <LocationDashboard />,
+      },
+      {
+        path: "help",
+        Component: HelpPage,
       },
       {
         path: "*",

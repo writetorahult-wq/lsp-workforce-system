@@ -16,20 +16,26 @@ import {
   Building2,
   Clock,
   AlertCircle,
+  Eye,
+  DollarSign,
 } from "lucide-react";
 import { useEmployees, Employee } from "../contexts/EmployeeContext";
 import { useAuth } from "../contexts/AuthContext";
+import { useTimesheets } from "../contexts/TimesheetContext";
 import { PageHeader } from "./ui/PageHeader";
+import { LOCATIONS } from "../lib/locations";
 
 export function EmployeeManagementPage() {
   const { employees, addEmployee, updateEmployee, deleteEmployee, searchEmployees, reloadEmployees, loadError } =
     useEmployees();
   const { user } = useAuth();
+  const { timesheets } = useTimesheets();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDepartment, setSelectedDepartment] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [assignedLeaderId, setAssignedLeaderId] = useState<number | null>(null);
   const [formData, setFormData] = useState<Partial<Employee>>({});
@@ -97,11 +103,19 @@ export function EmployeeManagementPage() {
       ptoBalance: 15,
       sickLeaveBalance: 7,
       address: "",
+      employeeNo: "",
+      koreanName: "",
+      employmentType: "Non-Exempt",
+      hourlyRate: 0,
+      salary: 0,
+      location: "",
+      workLocationStartDate: new Date().toISOString().split("T")[0],
       emergencyContact: {
         name: "",
         phone: "",
         relationship: "",
       },
+      locationHistory: [],
     });
   };
 
@@ -141,12 +155,18 @@ export function EmployeeManagementPage() {
     setFormData({
       ...employee,
       subteam: employee.subteam || employee.team,
+      locationHistory: employee.locationHistory || [],
     });
     const leaderForEmployee = employees.find(
       (emp) => emp.role === "team_leader" && emp.leaderGroup === employee.leaderGroup
     );
     setAssignedLeaderId(leaderForEmployee?.id ?? null);
     setShowEditModal(true);
+  };
+
+  const openProfileModal = (employee: Employee) => {
+    setSelectedEmployee(employee);
+    setShowProfileModal(true);
   };
 
   const handleDeleteEmployee = (id: number) => {
@@ -170,6 +190,58 @@ export function EmployeeManagementPage() {
     return status === "active"
       ? "bg-green-100 text-green-700 border-green-200"
       : "bg-red-100 text-red-700 border-red-200";
+  };
+
+  const getTenure = (startDate?: string) => {
+    if (!startDate) return "Not recorded";
+    const start = new Date(startDate);
+    if (Number.isNaN(start.getTime())) return "Not recorded";
+    const now = new Date();
+    let months = (now.getFullYear() - start.getFullYear()) * 12 + now.getMonth() - start.getMonth();
+    if (now.getDate() < start.getDate()) months -= 1;
+    months = Math.max(0, months);
+    const years = Math.floor(months / 12);
+    const remainingMonths = months % 12;
+    if (years > 0) return `${years} yr${years === 1 ? "" : "s"}${remainingMonths ? ` ${remainingMonths} mo` : ""}`;
+    return `${remainingMonths || 0} month${remainingMonths === 1 ? "" : "s"}`;
+  };
+
+  const getEmployeeWorkSummary = (employeeId: number, hourlyRate?: number) => {
+    const entries = timesheets.filter((entry) => entry.employeeId === employeeId && entry.clockOut);
+    const uniqueDays = new Set(entries.map((entry) => new Date(entry.clockIn).toLocaleDateString())).size;
+    const totalMinutes = entries.reduce((sum, entry) => sum + (entry.durationMinutes ?? 0), 0);
+    const totalHours = totalMinutes / 60;
+    return {
+      workedDays: uniqueDays,
+      totalHours,
+      estimatedEarnings: (hourlyRate ?? 0) * totalHours,
+      entries,
+    };
+  };
+
+  const addPreviousLocation = () => {
+    setFormData((current) => ({
+      ...current,
+      locationHistory: [
+        ...(current.locationHistory || []),
+        { location: "", startDate: "", endDate: "" },
+      ],
+    }));
+  };
+
+  const updatePreviousLocation = (index: number, field: "location" | "startDate" | "endDate", value: string) => {
+    setFormData((current) => {
+      const history = [...(current.locationHistory || [])];
+      history[index] = { ...history[index], [field]: value };
+      return { ...current, locationHistory: history };
+    });
+  };
+
+  const removePreviousLocation = (index: number) => {
+    setFormData((current) => ({
+      ...current,
+      locationHistory: (current.locationHistory || []).filter((_, rowIndex) => rowIndex !== index),
+    }));
   };
 
   return (
@@ -400,6 +472,13 @@ export function EmployeeManagementPage() {
                         className="p-2 hover:bg-red-100 rounded-lg transition-colors group"
                       >
                         <Trash2 className="w-4 h-4 text-gray-600 group-hover:text-red-600" />
+                      </button>
+                      <button
+                        onClick={() => openProfileModal(employee)}
+                        className="p-2 hover:bg-purple-100 rounded-lg transition-colors group"
+                        title="View complete employee profile"
+                      >
+                        <Eye className="w-4 h-4 text-gray-600 group-hover:text-purple-600" />
                       </button>
                     </div>
                   </td>
@@ -634,6 +713,62 @@ export function EmployeeManagementPage() {
                 </div>
               </div>
 
+              {/* Identification */}
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-4">Identification</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Employee Number</label>
+                    <input type="text" value={formData.employeeNo || ""} onChange={e => setFormData({ ...formData, employeeNo: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="LSP USA-260001" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Korean Name</label>
+                    <input type="text" value={formData.koreanName || ""} onChange={e => setFormData({ ...formData, koreanName: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Employment Information */}
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-4">Employment Information</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Employment Type *</label>
+                    <select value={formData.employmentType || "Non-Exempt"} onChange={e => setFormData({ ...formData, employmentType: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="Exempt">Exempt</option>
+                      <option value="Non-Exempt">Non-Exempt</option>
+                      <option value="Contract">Contract</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Hourly Pay Rate ($)</label>
+                    <input type="number" min="0" step="0.01" value={formData.hourlyRate ?? 0} onChange={e => setFormData({ ...formData, hourlyRate: parseFloat(e.target.value) || 0 })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Annual Salary ($)</label>
+                    <input type="number" min="0" step="0.01" value={formData.salary ?? 0} onChange={e => setFormData({ ...formData, salary: parseFloat(e.target.value) || 0 })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Location Information */}
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-4">Location Information</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Current Work Location *</label>
+                    <select value={formData.location || ""} onChange={e => setFormData({ ...formData, location: e.target.value, workLocationStartDate: e.target.value ? (formData.workLocationStartDate || new Date().toISOString().split("T")[0]) : "" })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="">Select location</option>
+                      {LOCATIONS.map(location => <option key={location.code} value={location.name}>{location.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Location Start Date</label>
+                    <input type="date" value={formData.workLocationStartDate || formData.hireDate || ""} onChange={e => setFormData({ ...formData, workLocationStartDate: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                </div>
+              </div>
+
               {/* Address */}
               <div>
                 <h3 className="font-semibold text-gray-900 mb-4">Address</h3>
@@ -719,6 +854,37 @@ export function EmployeeManagementPage() {
                 </div>
               </div>
 
+              {/* Previous Work Locations */}
+              <div>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <h3 className="font-semibold text-gray-900">Previous Work Locations</h3>
+                  <button type="button" onClick={addPreviousLocation} className="rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">+ Add Location</button>
+                </div>
+                <div className="space-y-3">
+                  {(formData.locationHistory || []).map((history, index) => (
+                    <div key={`${index}-${history.location}`} className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 p-3 md:grid-cols-[1fr_150px_150px_auto]">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-gray-600">Previous Location</label>
+                        <select value={history.location} onChange={e => updatePreviousLocation(index, "location", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2">
+                          <option value="">Select location</option>
+                          {LOCATIONS.map(location => <option key={location.code} value={location.name}>{location.name}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-gray-600">Start Date</label>
+                        <input type="date" value={history.startDate || ""} onChange={e => updatePreviousLocation(index, "startDate", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-gray-600">End Date</label>
+                        <input type="date" value={history.endDate || ""} onChange={e => updatePreviousLocation(index, "endDate", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2" />
+                      </div>
+                      <button type="button" onClick={() => removePreviousLocation(index)} className="mt-5 h-10 rounded-lg px-3 text-red-600 hover:bg-red-50" title="Remove location"><Trash2 className="h-4 w-4" /></button>
+                    </div>
+                  ))}
+                  {!(formData.locationHistory || []).length && <p className="rounded-lg border border-dashed border-gray-300 p-4 text-sm text-gray-500">No previous locations added.</p>}
+                </div>
+              </div>
+
               {/* Actions */}
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-200">
                 <button
@@ -758,7 +924,7 @@ export function EmployeeManagementPage() {
             </div>
 
             <div className="p-6 space-y-6">
-              {/* Same form fields as Add Modal */}
+              {/* Basic Information */}
               <div>
                 <h3 className="font-semibold text-gray-900 mb-4">Basic Information</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -811,6 +977,7 @@ export function EmployeeManagementPage() {
                 </div>
               </div>
 
+              {/* Work Information */}
               <div>
                 <h3 className="font-semibold text-gray-900 mb-4">Work Information</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -952,6 +1119,63 @@ export function EmployeeManagementPage() {
                 </div>
               </div>
 
+              {/* Identification */}
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-4">Identification</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Employee Number</label>
+                    <input type="text" value={formData.employeeNo || ""} onChange={e => setFormData({ ...formData, employeeNo: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="LSP USA-260001" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Korean Name</label>
+                    <input type="text" value={formData.koreanName || ""} onChange={e => setFormData({ ...formData, koreanName: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Employment Information */}
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-4">Employment Information</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Employment Type *</label>
+                    <select value={formData.employmentType || "Non-Exempt"} onChange={e => setFormData({ ...formData, employmentType: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="Exempt">Exempt</option>
+                      <option value="Non-Exempt">Non-Exempt</option>
+                      <option value="Contract">Contract</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Hourly Pay Rate ($)</label>
+                    <input type="number" min="0" step="0.01" value={formData.hourlyRate ?? 0} onChange={e => setFormData({ ...formData, hourlyRate: parseFloat(e.target.value) || 0 })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Annual Salary ($)</label>
+                    <input type="number" min="0" step="0.01" value={formData.salary ?? 0} onChange={e => setFormData({ ...formData, salary: parseFloat(e.target.value) || 0 })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Location Information */}
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-4">Location Information</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Current Work Location *</label>
+                    <select value={formData.location || ""} onChange={e => setFormData({ ...formData, location: e.target.value, workLocationStartDate: e.target.value ? (formData.workLocationStartDate || new Date().toISOString().split("T")[0]) : "" })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="">Select location</option>
+                      {LOCATIONS.map(location => <option key={location.code} value={location.name}>{location.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Location Start Date</label>
+                    <input type="date" value={formData.workLocationStartDate || formData.hireDate || ""} onChange={e => setFormData({ ...formData, workLocationStartDate: e.target.value })} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Address */}
               <div>
                 <h3 className="font-semibold text-gray-900 mb-4">Address</h3>
                 <input
@@ -959,9 +1183,11 @@ export function EmployeeManagementPage() {
                   value={formData.address || ""}
                   onChange={e => setFormData({ ...formData, address: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="123 Main St, Chicago, IL 60601"
                 />
               </div>
 
+              {/* Emergency Contact */}
               <div>
                 <h3 className="font-semibold text-gray-900 mb-4">Emergency Contact</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -984,6 +1210,7 @@ export function EmployeeManagementPage() {
                         })
                       }
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      placeholder="Jane Doe"
                     />
                   </div>
                   <div>
@@ -1005,6 +1232,7 @@ export function EmployeeManagementPage() {
                         })
                       }
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      placeholder="+1 (312) 555-0199"
                     />
                   </div>
                   <div>
@@ -1026,18 +1254,47 @@ export function EmployeeManagementPage() {
                         })
                       }
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      placeholder="Spouse"
                     />
                   </div>
                 </div>
               </div>
 
+              {/* Previous Work Locations */}
+              <div>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <h3 className="font-semibold text-gray-900">Previous Work Locations</h3>
+                  <button type="button" onClick={addPreviousLocation} className="rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">+ Add Location</button>
+                </div>
+                <div className="space-y-3">
+                  {(formData.locationHistory || []).map((history, index) => (
+                    <div key={`${index}-${history.location}`} className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 p-3 md:grid-cols-[1fr_150px_150px_auto]">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-gray-600">Previous Location</label>
+                        <select value={history.location} onChange={e => updatePreviousLocation(index, "location", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2">
+                          <option value="">Select location</option>
+                          {LOCATIONS.map(location => <option key={location.code} value={location.name}>{location.name}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-gray-600">Start Date</label>
+                        <input type="date" value={history.startDate || ""} onChange={e => updatePreviousLocation(index, "startDate", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-gray-600">End Date</label>
+                        <input type="date" value={history.endDate || ""} onChange={e => updatePreviousLocation(index, "endDate", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2" />
+                      </div>
+                      <button type="button" onClick={() => removePreviousLocation(index)} className="mt-5 h-10 rounded-lg px-3 text-red-600 hover:bg-red-50" title="Remove location"><Trash2 className="h-4 w-4" /></button>
+                    </div>
+                  ))}
+                  {!(formData.locationHistory || []).length && <p className="rounded-lg border border-dashed border-gray-300 p-4 text-sm text-gray-500">No previous locations added.</p>}
+                </div>
+              </div>
+
+              {/* Actions */}
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-200">
                 <button
-                  onClick={() => {
-                    setShowEditModal(false);
-                    setSelectedEmployee(null);
-                    resetForm();
-                  }}
+                  onClick={() => setShowEditModal(false)}
                   className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
                 >
                   Cancel
@@ -1047,6 +1304,222 @@ export function EmployeeManagementPage() {
                   className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/30"
                 >
                   Save Changes
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Profile Modal */}
+      {showProfileModal && selectedEmployee && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-gray-900">Employee Profile</h2>
+              <button
+                onClick={() => {
+                  setShowProfileModal(false);
+                  setSelectedEmployee(null);
+                }}
+                className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5 text-gray-600" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* Basic Information */}
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-4">Basic Information</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Full Name</p>
+                    <p className="text-lg text-gray-900">{selectedEmployee.name}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Email</p>
+                    <p className="text-lg text-gray-900">{selectedEmployee.email}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Phone Number</p>
+                    <p className="text-lg text-gray-900">{selectedEmployee.phoneNumber || "—"}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Hire Date</p>
+                    <p className="text-lg text-gray-900">
+                      {new Date(selectedEmployee.hireDate).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Department</p>
+                    <p className="text-lg text-gray-900">{selectedEmployee.department}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Subteam</p>
+                    <p className="text-lg text-gray-900">
+                      {selectedEmployee.subteam || selectedEmployee.team || "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Position</p>
+                    <p className="text-lg text-gray-900">{selectedEmployee.position}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Role</p>
+                    <p className="text-lg text-gray-900">
+                      {selectedEmployee.role.replace("_", " ").toUpperCase()}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Status</p>
+                    <p className="text-lg text-gray-900">
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeColor(
+                          selectedEmployee.status
+                        )}`}
+                      >
+                        {selectedEmployee.status.toUpperCase()}
+                      </span>
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">PTO Balance</p>
+                    <p className="text-lg text-gray-900">
+                      {selectedEmployee.ptoBalance} day{selectedEmployee.ptoBalance !== 1 ? "s" : ""}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Sick Leave Balance</p>
+                    <p className="text-lg text-gray-900">
+                      {selectedEmployee.sickLeaveBalance} day{selectedEmployee.sickLeaveBalance !== 1 ? "s" : ""}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Address</p>
+                    <p className="text-lg text-gray-900">{selectedEmployee.address || "—"}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tenure and Work Summary */}
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-4">Tenure and Work Summary</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Tenure</p>
+                    <p className="text-lg text-gray-900">
+                      {getTenure(selectedEmployee.hireDate)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Worked Days</p>
+                    <p className="text-lg text-gray-900">
+                      {getEmployeeWorkSummary(selectedEmployee.id).workedDays} day
+                      {getEmployeeWorkSummary(selectedEmployee.id).workedDays !== 1 ? "s" : ""}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Total Hours</p>
+                    <p className="text-lg text-gray-900">
+                      {getEmployeeWorkSummary(selectedEmployee.id).totalHours.toFixed(2)} hour
+                      {getEmployeeWorkSummary(selectedEmployee.id).totalHours !== 1 ? "s" : ""}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Estimated Earnings</p>
+                    <p className="text-lg text-gray-900">
+                      ${getEmployeeWorkSummary(selectedEmployee.id, selectedEmployee.hourlyRate).estimatedEarnings.toFixed(2)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Pay Information */}
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-4">Pay Information</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Hourly Pay Rate</p>
+                    <p className="text-lg font-semibold text-gray-900">${(selectedEmployee.hourlyRate ?? 0).toFixed(2)} / hour</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Salary</p>
+                    <p className="text-lg font-semibold text-gray-900">${(selectedEmployee.salary ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Emergency Contact */}
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-4">Emergency Contact</h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Name</p>
+                    <p className="text-lg text-gray-900">
+                      {selectedEmployee.emergencyContact?.name || "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Phone</p>
+                    <p className="text-lg text-gray-900">
+                      {selectedEmployee.emergencyContact?.phone || "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Relationship</p>
+                    <p className="text-lg text-gray-900">
+                      {selectedEmployee.emergencyContact?.relationship || "—"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Current Location and Tenure */}
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-4">Location Information</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Current Location</p>
+                    <p className="text-lg text-gray-900">{selectedEmployee.location || "—"}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-700 mb-1">Time at Current Location</p>
+                    <p className="text-lg text-gray-900">{getTenure(selectedEmployee.workLocationStartDate || selectedEmployee.hireDate)}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Location History */}
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-4">Location History</h3>
+                {selectedEmployee.locationHistory?.length ? (
+                  <div className="space-y-2">
+                    {selectedEmployee.locationHistory.map((history, index) => (
+                      <div key={`${history.location}-${history.startDate}-${index}`} className="flex items-center justify-between rounded-lg border border-gray-200 p-3">
+                        <div>
+                          <p className="font-medium text-gray-900">{history.location}</p>
+                          <p className="text-sm text-gray-500">{new Date(history.startDate).toLocaleDateString()} — {history.endDate ? new Date(history.endDate).toLocaleDateString() : "Present"}</p>
+                        </div>
+                        <span className="text-sm font-medium text-gray-700">{getTenure(history.startDate)}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-gray-500">Previous locations: {selectedEmployee.previousLocations?.join(", ") || "None recorded"}</p>
+                )}
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-200">
+                <button
+                  onClick={() => {
+                    setShowProfileModal(false);
+                    setSelectedEmployee(null);
+                  }}
+                  className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  Close
                 </button>
               </div>
             </div>

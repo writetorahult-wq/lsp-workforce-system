@@ -1,0 +1,166 @@
+employee_no,name,email,role,department,location_id,location,position,team
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,"성명
+  (영문)",@lsp.llc,employee,직무,CHICAGO,CHICAGO,직책,"사이트
+  (팀)"
+LSP USA-230306,"Ji, Dong Jin",ji.dong.jin@lsp.llc,super_admin,CEO,CHICAGO,CHICAGO,CEO,임원
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+LSP USA-260302,"Kwon, Sung H",kwon.sung.h@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,팀장,PWSIL
+LSP USA-240923,"Delgado, Juan",delgado.juan@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-251001,"Kim, Minwoo",kim.minwoo@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-251006,"Ahn, Andrew M",ahn.andrew.m@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-251007,"Ryu, Jaein",ryu.jaein@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-251008,"Yu, Hyunjong",yu.hyunjong@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260601,"Kandula, Abhinay",kandula.abhinay@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260610,"Nerella, Varaha V",nerella.varaha.v@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260606,"Talluri, Harish",talluri.harish@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260607,"Naraboiena, Lakshmi",naraboiena.lakshmi@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260603,"Kommula, Raj Kumar",kommula.raj.kumar@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260604,"Malleboina, Rohitth",malleboina.rohitth@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260608,"Polavarapu, Venkata Kalyan",polavarapu.venkata.kalyan@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260613,"Lee, Seunglyeol",lee.seunglyeol@lsp.llc,employee,Vision,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260614,"Kommineni, Sai Teja",kommineni.sai.teja@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260622,"Datla, Anjaneya Vishnu Madhav Varma",datla.anjaneya.vishnu.madhav.varma@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260609,"Anugu, Pravalika Balreddy",anugu.pravalika.balreddy@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260718,"Somavarapu, Harihara Bhaskar",somavarapu.harihara.bhaskar@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260716,"Sheru, Vinay",sheru.vinay@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260717,"Burri, Chandu Yadav",burri.chandu.yadav@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260702,"Dantuluri, Sai Abhinav",dantuluri.sai.abhinav@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260902,Mamatha Bollinedi,mamatha.bollinedi@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260821,"Beeram, Sai Thanuja",beeram.sai.thanuja@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260908,"Kang, Wonjin",kang.wonjin@lsp.llc,team_leader,Equipment,CHICAGO,CHICAGO,Section-Leader,PWSIL
+LSP USA-260824,"Zeng, Zixin",zeng.zixin@lsp.llc,employee,Staff,CHICAGO,CHICAGO,Staff,Staff
+LSP USA-260904,Bhargav Sai Gundapaneni,bhargav.sai.gundapaneni@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260901,"Dornala, Vignesh",dornala.vignesh@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260831,Viswa Pentyala,viswa.pentyala@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+LSP USA-260703,"Chandana, Prudhvi",chandana.prudhvi@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+LSP USA-240812,"Im, Kwon Bin",im.kwon.bin@lsp.llc,employee,Equipment,PWSAZ,PWSAZ,팀장,PWSAZ
+LSP USA-260329,"Lee, Soonbaek",lee.soonbaek@lsp.llc,employee,Equipment,PWSAZ,PWSAZ,Staff,PWSAZ
+LSP USA-260406,"Park, Siyeon",park.siyeon@lsp.llc,employee,Equipment,PWSAZ,PWSAZ,Staff,PWSAZ
+LSP USA-260909,Jeongtak Han,jeongtak.han@lsp.llc,employee,Equipment,PWSAZ,PWSAZ,Staff,PWSAZ
+LSP USA-260611,"Park, Junghoo",park.junghoo@lsp.llc,employee,Operations,PWSAZ,PWSAZ,Employee,PWSAZ
+None,None,none@lsp.llc,employee,Operations,PWSAZ,PWSAZ,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,PWSAZ,PWSAZ,Employee,Operations
+LSP USA-250819,"Lim, Hyockjin",lim.hyockjin@lsp.llc,employee,Vision,ESLS,ESLS,팀장,ESLS
+LSP USA-230622,"PHAN, VIET LONG",phan.viet.long@lsp.llc,employee,Vision,ESLS,ESLS,Staff,ESLS
+LSP USA-241202,"HOANG, THIEN VU",hoang.thien.vu@lsp.llc,employee,Vision,ESLS,ESLS,Staff,ESLS
+LSP USA-240628,"Yoon, Hyungu",yoon.hyungu@lsp.llc,employee,Vision,ESLS,ESLS,Staff,ESLS
+LSP USA-260504,"Sim, Hyunseok",sim.hyunseok@lsp.llc,employee,Vision,ESLS,ESLS,Employee,ESLS
+LSP USA-260522,"Jin, Hyunsoo",jin.hyunsoo@lsp.llc,employee,Vision,ESLS,ESLS,Staff,ESLS
+LSP USA-260616,"Yun, Seongil",yun.seongil@lsp.llc,employee,Operations,ESLS,ESLS,Employee,ESLS
+LSP USA-250818,"Koo, Sungmo",koo.sungmo@lsp.llc,employee,Vision,ESLS,ESLS,Staff,ESLS
+LSP USA-260827,"Lee, Janghee",lee.janghee@lsp.llc,employee,Vision,ESLS,ESLS,Staff,ESLS
+LSP USA-260518,"Lee, Samyeol",lee.samyeol@lsp.llc,employee,Vision,ESLS,ESLS,Staff,ESLS
+None,None,none@lsp.llc,employee,Operations,ESLS,ESLS,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,ESLS,ESLS,Employee,Operations
+LSP USA-250122,CHO YOUNGSUK,cho.youngsuk@lsp.llc,employee,Vision,ESMI,ESMI,Staff,ESMI
+LSP USA-260216,"Dandu, Kavya Kirthi",dandu.kavya.kirthi@lsp.llc,employee,Vision,ESMI,ESMI,Staff,ESMI
+None,None,none@lsp.llc,employee,Operations,ESMI,ESMI,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,ESMI,ESMI,Employee,Operations
+LSP USA-250804,"Cheon, Jewan",cheon.jewan@lsp.llc,employee,Vision,ESHD,ESHD,Staff,ESHD
+LSP USA-231113,"Song, Haneung",song.haneung@lsp.llc,employee,Admin&HR,ESHD,ESHD,팀장,ESHD
+None,None,none@lsp.llc,employee,Operations,ESHD,ESHD,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,ESHD,ESHD,Employee,Operations
+LSP USA-250127,"SUNG, YUNYONG",sung.yunyong@lsp.llc,employee,Equipment,UC1,UC1,팀장,UC1
+LSP USA-240712,"Lee, Soohong",lee.soohong@lsp.llc,employee,Vision,UC1,UC1,파트장,UC1
+LSP USA-250714,"Lee, Dongwan",lee.dongwan@lsp.llc,employee,Equipment,UC1,UC1,파트장,UC1
+LSP USA-220417,"SONG, HAEUN",song.haeun@lsp.llc,team_leader,Vision,UC1,UC1,Part Leader,UC1
+LSP USA-240916,"Yang, Jihoon",yang.jihoon@lsp.llc,team_leader,Vision,UC1,UC1,Part Leader,UC1
+LSP USA-250104,"CHOI, DONGJU",choi.dongju@lsp.llc,employee,Equipment,UC1,UC1,Staff,UC1
+LSP USA-240729,"Tran, Anh Kha",tran.anh.kha@lsp.llc,employee,Equipment,UC1,UC1,Staff,UC1
+LSP USA-240730,"Nguyen, Duc Thang (Peter)",nguyen.duc.thang.peter@lsp.llc,employee,Vision,UC1,UC1,Staff,UC1
+LSP USA-240924,"Byeon, Minwoo",byeon.minwoo@lsp.llc,employee,Equipment,UC1,UC1,Staff,UC1
+LSP USA-250623,"Choi, Sumin",choi.sumin@lsp.llc,employee,Admin&HR,UC1,UC1,Staff,UC1
+LSP USA-251208,"Kim, Taehan",kim.taehan@lsp.llc,employee,R&D,UC1,UC1,Staff,UC1
+None,None,none@lsp.llc,employee,Operations,UC1,UC1,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,UC1,UC1,Employee,Operations
+LSP USA-231010,"Cho, Chihyeon",cho.chihyeon@lsp.llc,employee,Vision,UC2,UC2,팀장,UC2
+LSP USA-240821,"Lee, Sungwoo",lee.sungwoo@lsp.llc,employee,Vision,UC2,UC2,파트장,UC2
+LSP USA-240530,"Nguyen, Ngockha",nguyen.ngockha@lsp.llc,employee,Vision,UC2,UC2,Staff,UC2
+LSP USA-241009,"Choi, Sungwon",choi.sungwon@lsp.llc,employee,Equipment,UC2,UC2,Staff,UC2
+LSP USA-241107,"LEE, HYODONG",lee.hyodong@lsp.llc,team_leader,Vision,UC2,UC2,Part Leader,UC2
+LSP USA-241112,"Chae, Haram",chae.haram@lsp.llc,employee,Vision,UC2,UC2,Staff,UC2
+LSP USA-250113,"Choi, Eunji",choi.eunji@lsp.llc,employee,Equipment,UC2,UC2,Staff,UC2
+LSP USA-250820,"Alvarenga, Herminia",alvarenga.herminia@lsp.llc,employee,Vision,UC2,UC2,Staff,UC2
+LSP USA-260428,"Lee, Kwanhoon",lee.kwanhoon@lsp.llc,employee,Vision,UC2,UC2,Staff,UC2
+LSP USA-260424,"Cho, Joshua W",cho.joshua.w@lsp.llc,employee,Vision,UC2,UC2,Staff,UC2
+None,None,none@lsp.llc,employee,Operations,UC2,UC2,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,UC2,UC2,Employee,Operations
+LSP USA-250624,"Park, Kang Soo",park.kang.soo@lsp.llc,employee,R&D,RD,R&D,팀장,기술연구소
+LSP USA-240513,"Loganathan, Abhishek",loganathan.abhishek@lsp.llc,employee,R&D,RD,R&D,Staff,기술연구소
+LSP USA-240715,"Wang, Weihang",wang.weihang@lsp.llc,employee,Vision,RD,R&D,Staff,기술연구소
+None,None,none@lsp.llc,employee,Operations,RD,R&D,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,RD,R&D,Employee,Operations
+LSP USA-240129,"Na, Seunghyoun",na.seunghyoun@lsp.llc,employee,Admin&HR,CHICAGO,CHICAGO,팀장,관리
+LSP USA-미정(입사일 확인필요)-2,"Hug, William L",hug.william.l@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+LSP USA-251009,"McGraw, Ryan S",mcgraw.ryan.s@lsp.llc,employee,Admin&HR,CHICAGO,CHICAGO,Staff,사원
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+LSP USA-240403,"Yoon, Chiho",yoon.chiho@lsp.llc,team_leader,Sales,RD,R&D,Team Leader,기술영업
+None,None,none@lsp.llc,employee,Operations,RD,R&D,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,RD,R&D,Employee,Operations
+LSP USA-미정(입사일 확인필요)-3,"Park, Tae Kyung",park.tae.kyung@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+LSP USA-240520,"Cho, Sunghoon",cho.sunghoon@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+LSP USA-230501,"Kim, Myoung Jun",kim.myoung.jun@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+LSP USA-240701,"Kim, Jinse",kim.jinse@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+LSP USA-240603,"Kim, Kwangok",kim.kwangok@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+LSP USA-230502,"Cho, Yongsu",cho.yongsu@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,"Jung, Changook",jung.changook@lsp.llc,employee,VP Sales,CHICAGO,CHICAGO,팀장,AIMECH
+None,"Kim, Younghak",kim.younghak@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,AIMECH
+None,"Kim, Jin-young",kim.jin.young@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,AIMECH
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,"Lee, Jeongyeop",lee.jeongyeop@lsp.llc,employee,Vision,ESMI,ESMI,팀장,ESMI
+None,"Jeong, Chanyoung",jeong.chanyoung@lsp.llc,employee,Vision,CHICAGO,CHICAGO,파트장,PWSIL
+None,"Kim, Kyunghui",kim.kyunghui@lsp.llc,team_leader,Equipment,UC1,UC1,Part Leader,UC1
+None,"Kim, Kyungseop",kim.kyungseop@lsp.llc,employee,Vision,CHICAGO,CHICAGO,Staff,PWSIL
+None,"Cap, Trong Minh (Smith)",cap.trong.minh.smith@lsp.llc,employee,Vision,UC1,UC1,Staff,UC1
+None,"Nguyen, Huu Quang (James)",nguyen.huu.quang.james@lsp.llc,employee,Vision,UC1,UC1,Staff,UC1
+None,"Kim, Jinwoo",kim.jinwoo@lsp.llc,employee,Vision,ESLS,ESLS,Staff,ESLS
+None,"Thurman, Shatara",thurman.shatara@lsp.llc,employee,Vision,ESLS,ESLS,Staff,ESLS
+None,"Hong, Ingi",hong.ingi@lsp.llc,employee,Vision,CHICAGO,CHICAGO,Staff,PWSIL
+None,"Kim, Sion",kim.sion@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+None,"Cho, Bryan H(조브라이언)",cho.bryan.h@lsp.llc,employee,R&D,CHICAGO,CHICAGO,Staff,PWSIL
+None,"Seo, Joshua",seo.joshua@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+None,"Cho, Sanghyeok",cho.sanghyeok@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+None,"Cho, Hang J",cho.hang.j@lsp.llc,employee,Equipment,CHICAGO,CHICAGO,Staff,PWSIL
+None,"Kim, Justin",kim.justin@lsp.llc,employee,R&D,CHICAGO,CHICAGO,Staff,PWSIL
+None,"Jeon, Seungbeom",jeon.seungbeom@lsp.llc,employee,Plan&Accounting,CHICAGO,CHICAGO,Staff,재무
+None,Yoonse Koh,yoonse.koh@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,"Kim, Aaron",kim.aaron@lsp.llc,employee,Vision,ESHD,ESHD,Staff,ESHD
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations
+None,None,none@lsp.llc,employee,Operations,CHICAGO,CHICAGO,Employee,Operations

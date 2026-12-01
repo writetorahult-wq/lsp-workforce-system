@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Briefcase, AlertCircle } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { LOCATIONS, normalizeLocation } from "../lib/locations";
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -16,6 +17,8 @@ export function LoginPage() {
   const [resetError, setResetError] = useState("");
   const [resetMessage, setResetMessage] = useState("");
   const [isResetting, setIsResetting] = useState(false);
+  const [location, setLocation] = useState("");
+  const [normalizedLocation, setNormalizedLocation] = useState("");
 
   const handleSubmit = async (
   e: React.FormEvent
@@ -27,7 +30,13 @@ export function LoginPage() {
     setIsLoading(true);
     setError("");
 
-    const loginPromise = login(email, password);
+    if (!location) {
+      setError("Please select your location.");
+      setIsLoading(false);
+      return;
+    }
+
+    const loginPromise = login(email, password, location);
     const timeoutPromise = new Promise<never>((_, reject) => {
       const timeoutId = window.setTimeout(() => {
         reject(new Error("Login timed out. Please check your network and try again."));
@@ -166,6 +175,29 @@ export function LoginPage() {
                   required
                   disabled={isLoading}
                 />
+              </div>
+
+              <div>
+                <label htmlFor="location" className="block text-sm font-medium text-slate-700 mb-2">
+                  Location
+                </label>
+                <select
+                  id="location"
+                  value={location}
+                  onChange={(event) => {
+                    setLocation(event.target.value);
+                    setError("");
+                  }}
+                  className="w-full rounded-3xl border border-slate-200 bg-slate-50 px-4 py-4 text-base text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+                  required
+                  disabled={isLoading}
+                >
+                  <option value="">Select your location</option>
+                  <option value="All Locations">All Locations (CEO / Admin / HR)</option>
+                  {LOCATIONS.map((item) => (
+                    <option key={item.slug} value={item.name}>{item.name}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

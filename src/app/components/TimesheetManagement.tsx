@@ -1,8 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
-import { Clock, Play, Square, CheckCircle, AlertCircle, Edit2, Save, Send, FileSpreadsheet, Wifi, WifiOff } from "lucide-react";
+import { Clock, Play, Square, CheckCircle, AlertCircle, Edit2, Save, Send, FileSpreadsheet } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useTimesheets } from "../contexts/TimesheetContext";
-import { useCompanyNetwork } from "../hooks/useCompanyNetwork";
 
 export function TimesheetManagement() {
   const { user } = useAuth();
@@ -14,11 +13,6 @@ export function TimesheetManagement() {
   const [now, setNow] = useState(Date.now());
   const [isClockingInOut, setIsClockingInOut] = useState(false);
   const [clockInOutMessage, setClockInOutMessage] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null);
-
-  // Network connectivity check
-  const { isOnCompanyNetwork, networkInfo, isChecking: networkChecking, ipAddress, ssid } = useCompanyNetwork();
-  const requireCompanyNetwork = import.meta.env.VITE_REQUIRE_COMPANY_NETWORK_FOR_CLOCKIN === "true";
-  const allowRemoteClockIn = !requireCompanyNetwork;
 
   const handleEditHours = (date: string, newHours: number) => {
     setEditableHours({ ...editableHours, [date]: newHours });
@@ -54,15 +48,6 @@ export function TimesheetManagement() {
       return;
     }
 
-    if (!allowRemoteClockIn && !isOnCompanyNetwork) {
-      setClockInOutMessage({
-        text: `Cannot clock ${isClockedIn ? 'out' : 'in'}: Not connected to company network (People-ESS)`,
-        type: 'error'
-      });
-      setTimeout(() => setClockInOutMessage(null), 4000);
-      return;
-    }
-
     setIsClockingInOut(true);
     try {
       if (isClockedIn) {
@@ -77,10 +62,10 @@ export function TimesheetManagement() {
       await fetchTimesheets(user.id);
       // Auto-dismiss success message
       setTimeout(() => setClockInOutMessage(null), 3000);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Clock in/out error:', error);
       setClockInOutMessage({
-        text: `Error: Failed to clock ${isClockedIn ? 'out' : 'in'}. Please try again.`,
+        text: `Error: ${error?.message || `Failed to clock ${isClockedIn ? 'out' : 'in'}. Please try again.`}`,
         type: 'error'
       });
       setTimeout(() => setClockInOutMessage(null), 4000);
@@ -148,7 +133,13 @@ export function TimesheetManagement() {
           day: date.toLocaleDateString(undefined, { weekday: "short" }),
           date: date.toLocaleDateString(),
           hours: Number((dayTotalMinutes / 60).toFixed(2)),
-          status: dayTotalMinutes > 0 ? "approved" : "pending",
+          status: dayTotalMinutes > 0
+            ? currentWeekEntries
+                .filter((entry) => new Date(entry.clockIn).toLocaleDateString() === dateKey)
+                .every((entry) => entry.status === "hr_approved")
+              ? "approved"
+              : "pending"
+            : "pending",
         };
       })
     );
@@ -170,7 +161,7 @@ export function TimesheetManagement() {
             .toString()
             .padStart(2, "0")} hrs`
         : "-",
-      status: e.clockOut ? "approved" : "pending",
+      status: e.clockOut ? (e.status === "submitted_to_hr" ? "Submitted to HR" : e.status === "team_approved" ? "Team Approved" : e.status === "hr_approved" ? "Approved by HR" : "Pending Team Review") : "Clocked In",
     }));
     setRecentEntries(entries);
   }, [userTimesheets, user, getOpenEntry, openEntry, now]);
@@ -269,39 +260,6 @@ export function TimesheetManagement() {
         )}
       </div>
 
-      {/* Network Status Banner */}
-      <div className={`rounded-xl p-4 flex items-start gap-3 ${
-        isOnCompanyNetwork 
-          ? 'bg-green-50 border border-green-200' 
-          : 'bg-red-50 border border-red-200'
-      }`}>
-        {isOnCompanyNetwork ? (
-          <>
-            <Wifi className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-semibold text-green-900">Connected to Company Network</h3>
-              <p className="text-sm text-green-700 mt-0.5">{networkInfo}</p>
-              {ipAddress && <p className="text-xs text-green-600 mt-1">IP Address: {ipAddress}</p>}
-            </div>
-          </>
-        ) : (
-          <>
-            <WifiOff className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-semibold text-red-900">Not Connected to Company Network</h3>
-              <p className="text-sm text-red-700 mt-0.5">
-                {networkChecking ? 'Checking network...' : networkInfo}
-              </p>
-              {requireCompanyNetwork ? (
-                <p className="text-xs text-red-600 mt-1">⚠ Clock in/out is disabled until you connect to People-ESS network (192.168.206.x)</p>
-              ) : (
-                <p className="text-xs text-yellow-600 mt-1">Remote clock in/out is enabled. Network status is informational only.</p>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-
       {/* Clock In/Out Message */}
       {clockInOutMessage && (
         <div className={`rounded-xl p-4 flex items-start gap-3 ${
@@ -348,17 +306,12 @@ export function TimesheetManagement() {
           </div>
           <button
             onClick={handleClockInOut}
-            disabled={(!allowRemoteClockIn && !isOnCompanyNetwork) || isClockingInOut || networkChecking}
+            disabled={isClockingInOut}
             className={`flex items-center gap-3 px-8 py-4 rounded-xl font-semibold transition-all shadow-lg ${
               isClockedIn
-                ? (!allowRemoteClockIn && !isOnCompanyNetwork)
-                  ? "bg-gray-400 cursor-not-allowed opacity-60"
-                  : "bg-red-500 hover:bg-red-600 active:bg-red-700"
-                : (!allowRemoteClockIn && !isOnCompanyNetwork)
-                ? "bg-gray-400 cursor-not-allowed opacity-60"
+                ? "bg-red-500 hover:bg-red-600 active:bg-red-700"
                 : "bg-white text-blue-600 hover:bg-blue-50 active:bg-blue-100"
             }`}
-            title={!allowRemoteClockIn && !isOnCompanyNetwork ? "Connect to People-ESS network to clock in/out" : ""}
           >
             {isClockingInOut ? (
               <>
@@ -570,6 +523,10 @@ export function TimesheetManagement() {
                       className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
                         entry.status === "approved"
                           ? "bg-green-100 text-green-700"
+                          : entry.status === "Submitted to HR" || entry.status === "Team Approved"
+                          ? "bg-blue-100 text-blue-700"
+                          : entry.status === "Clocked In"
+                          ? "bg-purple-100 text-purple-700"
                           : "bg-yellow-100 text-yellow-700"
                       }`}
                     >
@@ -578,7 +535,7 @@ export function TimesheetManagement() {
                       ) : (
                         <Clock className="w-3 h-3" />
                       )}
-                      {entry.status === "approved" ? "Approved" : "Pending"}
+                      {entry.status}
                     </span>
                   </td>
                 </tr>

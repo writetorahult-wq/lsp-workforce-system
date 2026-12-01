@@ -29,8 +29,14 @@ export function HRAdminDashboard() {
   const [adpStatus, setAdpStatus] = useState<any>(null);
   const [adpLoading, setAdpLoading] = useState(false);
   const [manualSyncLoading, setManualSyncLoading] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState("All Locations");
 
-  const { employees } = useEmployees();
+  const { employees: allLocationEmployees } = useEmployees();
+  const employees = useMemo(() => {
+    if (selectedLocation === "All Locations") return allLocationEmployees;
+    return allLocationEmployees.filter((employee) => employee.location === selectedLocation);
+  }, [allLocationEmployees, selectedLocation]);
+
   const currentEmployeeRow = user ? employees.find((u) => u.email === user.email) : undefined;
   const debugVisibleCount = employees.length;
   const debugLeaderGroup = currentEmployeeRow?.leaderGroup || currentEmployeeRow?.team || "N/A";
@@ -57,13 +63,13 @@ export function HRAdminDashboard() {
     const totalEmployees = employees.length;
     const activeEmployees = employees.filter((u) => u.role !== "hr_admin").length;
     const teamLeaders = employees.filter((u) => u.role === "team_leader").length;
-    const departments = new Set(employees.map((u) => u.department)).size;
+    const locations = new Set(employees.map((u) => u.location).filter(Boolean)).size;
 
     return [
       { label: "Total Employees", value: totalEmployees.toString(), change: "Across all departments", color: "blue", link: "/employees" },
       { label: "Active Workforce", value: activeEmployees.toString(), change: totalEmployees > 0 ? `${((activeEmployees / totalEmployees) * 100).toFixed(1)}% of total` : "0% of total", color: "green", link: "/attendance" },
       { label: "Team Leaders", value: teamLeaders.toString(), change: "Management staff", color: "purple", link: "/manager" },
-      { label: "Departments", value: departments.toString(), change: "Organizational units", color: "orange", link: "/hr-admin" },
+      { label: "Locations", value: locations.toString(), change: "Location dashboards", color: "orange", link: "/hr-admin" },
     ];
   }, [employees]);
 
@@ -89,6 +95,7 @@ export function HRAdminDashboard() {
       name: user.name,
       email: user.email,
       department: user.department,
+      location: user.location || "Not Assigned",
       position:
         user.role === "hr_admin"
           ? "HR Administrator"
@@ -96,7 +103,7 @@ export function HRAdminDashboard() {
           ? "Team Leader"
           : "Employee",
       status: "active" as const,
-      joinDate: "Jan 2024",
+      joinDate: user.hireDate || "Jan 2024",
     }));
   }, [employees]);
 
@@ -162,14 +169,19 @@ export function HRAdminDashboard() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">HR Admin Dashboard</h1>
           <p className="text-gray-600 mt-1">Manage employees and HR operations</p>
-          <p className="text-sm text-gray-500 mt-1">Chicago Plant - Full System Access</p>
-          <div className="mt-3 rounded-lg border border-gray-200 bg-slate-50 p-3 text-sm text-slate-700">
-            <div className="font-semibold text-slate-900">Debug</div>
-            <div className="grid grid-cols-1 gap-1 md:grid-cols-3">
-              <div>Visible employees: <span className="font-semibold">{debugVisibleCount}</span></div>
-              <div>Current user email: <span className="font-semibold">{user?.email ?? "N/A"}</span></div>
-              <div>Current leader group: <span className="font-semibold">{debugLeaderGroup}</span></div>
-            </div>
+          <p className="text-sm text-gray-500 mt-1">{selectedLocation} - Full System Access</p>
+          <div className="mt-3 flex items-center gap-3">
+            <label htmlFor="dashboard-location" className="text-sm font-semibold text-slate-700">Location</label>
+            <select
+              id="dashboard-location"
+              value={selectedLocation}
+              onChange={(event) => setSelectedLocation(event.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 shadow-sm"
+            >
+              {["All Locations", "Chicago Plant", "PWSAZ", "ESLS", "ESMI", "ESHD", "UC1", "UC2", "R&D"].map((location) => (
+                <option key={location} value={location}>{location}</option>
+              ))}
+            </select>
           </div>
         </div>
         <div className="flex flex-col sm:flex-row gap-3">
@@ -473,6 +485,9 @@ export function HRAdminDashboard() {
                   Department
                 </th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                  Location
+                </th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
                   Position
                 </th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
@@ -509,6 +524,9 @@ export function HRAdminDashboard() {
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {employee.department}
                   </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {employee.location}
+                  </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                     {employee.position}
                   </td>
@@ -524,7 +542,7 @@ export function HRAdminDashboard() {
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {employee.joinDate}
+                    {"joinDate" in employee ? (employee as any).joinDate : "Jan 2024"}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <button
